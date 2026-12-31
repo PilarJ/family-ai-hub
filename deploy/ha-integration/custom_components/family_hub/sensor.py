@@ -6,7 +6,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.core import callback
 
 from . import mapping
-from .const import DOMAIN, OPT_APPLIANCES
+from .const import DOMAIN
 from .entity import HubEntity
 
 
@@ -36,7 +36,7 @@ OPTIONAL = (
     ("memories", "hub_vzpominky_dnes", "memories_today", lambda d: d["summary"].get("memories_today")),
 )
 
-TIMES = ("next_due", "energy_start")
+TIMES = ("next_due",)
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
@@ -49,8 +49,6 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
         summary = (coordinator.data or {}).get("summary") or {}
         new = [HubSensor(coordinator, *row) for row in OPTIONAL
                if row[0] not in added and summary.get(row[2]) is not None]
-        if "energy_start" not in added and summary.get("energy") and entry.options.get(OPT_APPLIANCES):
-            new.append(EnergyStart(coordinator))
         if new:
             added.update(s.key for s in new)
             async_add_entities(new)
@@ -71,25 +69,6 @@ class HubSensor(HubEntity, SensorEntity):
     @property
     def native_value(self):
         return self._read(self.coordinator.data) if self.available else None
-
-
-class EnergyStart(HubSensor):
-    """When to start the chosen appliances; unknown when nothing is recommended."""
-
-    def __init__(self, coordinator) -> None:
-        def read(data):
-            advice = data.get("energy") or {}
-            return mapping.moment(advice["start"]) if advice.get("available") else None
-        super().__init__(coordinator, "energy_start", "hub_doporuceny_start", "energy", read)
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.coordinator.data.get("energy") is not None
-
-    @property
-    def extra_state_attributes(self):
-        advice = (self.coordinator.data or {}).get("energy") or {}
-        return {"data": advice.get("data"), "computed_at": advice.get("computed_at")}
 
 
 class LastSync(HubEntity, SensorEntity):

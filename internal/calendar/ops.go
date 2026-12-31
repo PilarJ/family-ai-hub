@@ -39,7 +39,7 @@ func agendaItems(ctx context.Context, c *ops.Call, p agenda.Period) ([]agenda.It
 			note = strings.TrimSpace(note + i18n.T(" vyzvedává ") + ev.Pickup)
 		}
 		out = append(out, agenda.Item{ID: ev.ID, Kind: KindEvent, Space: ev.Space, Title: ev.Title, Date: day, At: ev.StartAt, End: ev.EndAt,
-			Local: ev.When, People: ev.People, Note: note, Version: ev.Version, URL: core.KindOf(KindEvent).URL + ev.ID, Section: agenda.Events})
+			Local: ev.When, People: ev.Concerns(), Note: note, Version: ev.Version, URL: core.KindOf(KindEvent).URL + ev.ID, Section: agenda.Events})
 	}
 	if !whole {
 		return out, agenda.ErrPartial
@@ -86,6 +86,8 @@ type Saved struct {
 	// ConflictsUnknown says that there were too many events to look at them all.
 	ConflictsUnknown bool   `json:"conflicts_unknown,omitempty"`
 	Hint             string `json:"hint,omitempty"`
+	// Outgoing says what is still to be done in the connected calendar.
+	Outgoing *Outgoing `json:"outgoing,omitempty"`
 }
 
 func (s Saved) Text() string {
@@ -117,6 +119,9 @@ func (s Saved) Text() string {
 	if s.Hint != "" {
 		out += " " + s.Hint
 	}
+	if s.Outgoing != nil {
+		out += " " + s.Outgoing.Note
+	}
 	if s.Reminder.Warning != "" {
 		out += " " + s.Reminder.Warning
 	}
@@ -129,6 +134,9 @@ func saved(ctx context.Context, c *ops.Call, ev Event, hint string, err error) (
 	}
 	s := Saved{Event: ev, Hint: hint}
 	if err := s.overlaps(ctx, c); err != nil {
+		return s, err
+	}
+	if s.Outgoing, err = outgoing(ctx, c, ev); err != nil {
 		return s, err
 	}
 	s.Reminder, err = notify.Status(ctx, c, ev.ID)
@@ -154,8 +162,8 @@ func (l List) Text() string {
 	var b strings.Builder
 	for _, ev := range l.Items {
 		fmt.Fprintf(&b, "%s: %s", ev.When, ev.Title)
-		if len(ev.People) > 0 {
-			b.WriteString(" [" + strings.Join(ev.People, ", ") + "]")
+		if who := ev.Concerns(); len(who) > 0 {
+			b.WriteString(" [" + strings.Join(who, ", ") + "]")
 		}
 		b.WriteString("\n")
 	}
@@ -220,6 +228,15 @@ func (l calendarList) Text() string {
 	parts := make([]string, len(l.Items))
 	for i, x := range l.Items {
 		parts[i] = x.Title + " (" + x.Visibility + ")"
+		if x.Person != "" {
+			parts[i] += i18n.T(", čí je: ") + x.Person
+		}
+		if x.Connected != "" {
+			parts[i] += i18n.T(", propojený: ") + x.Connected
+		}
+		if x.Default {
+			parts[i] += i18n.T(", výchozí")
+		}
 		if x.ReadOnly {
 			parts[i] += i18n.T(", jen ke čtení")
 		}
@@ -241,9 +258,21 @@ type calendarUpdateIn struct {
 	Note     *string `json:"note,omitempty" desc:"Popis." max:"1000"`
 	Quiet    *bool   `json:"quiet,omitempty" desc:"Citlivý."`
 	Archived *bool   `json:"archived,omitempty" desc:"Schovat z nabídky při zápisu."`
+	Person   *string `json:"person,omitempty" desc:"Čí kalendář je: jméno člověka, který do něj vidí (me = můj), prázdné = společný." max:"100"`
+	Default  *bool   `json:"default,omitempty" desc:"Výchozí pro nové události svého prostoru; dosavadní výchozí jím být přestane."`
 }
 
 func updateCalendar(ctx context.Context, c *ops.Call, in calendarUpdateIn) (Calendar, error) {
+	if in.Default != nil {
+		// Before the calendar itself, in the order of a new event.
+		seen, err := GetCalendar(ctx, c, in.ID)
+		if err != nil {
+			return Calendar{}, err
+		}
+		if err := lockDefault(ctx, c, seen.SpaceID); err != nil {
+			return Calendar{}, err
+		}
+	}
 	if _, err := core.LockWritable(ctx, c, KindCalendar, in.ID, in.Version); err != nil {
 		return Calendar{}, err
 	}
@@ -256,6 +285,16 @@ func updateCalendar(ctx context.Context, c *ops.Call, in calendarUpdateIn) (Cale
 	}
 	if _, err := c.Tx.Exec(ctx, `UPDATE calendars SET note=$2 WHERE object_id=$1`, x.ID, x.Note); err != nil {
 		return x, err
+	}
+	if in.Person != nil {
+		if err := SetPerson(ctx, c, x, *in.Person); err != nil {
+			return x, err
+		}
+	}
+	if in.Default != nil && *in.Default != x.Default {
+		if err := SetDefault(ctx, c, x, *in.Default); err != nil {
+			return x, err
+		}
 	}
 	if err := core.Update(ctx, c, &x.Object, core.Change{Title: in.Name, Quiet: in.Quiet, Archived: in.Archived, Body: &x.Note}, "updated", nil); err != nil {
 		return x, err
@@ -296,6 +335,9 @@ func One(ctx context.Context, c *ops.Call, id, occurrence string) (Saved, error)
 		ev.Occurrence = occurrence
 	}
 	s := Saved{Event: ev}
+	if s.Outgoing, err = outgoing(ctx, c, ev); err != nil {
+		return s, err
+	}
 	s.Reminder, err = notify.Status(ctx, c, ev.ID)
 	return s, err
 }
@@ -307,7 +349,7 @@ func Ops() []ops.Op {
 	}
 	return []ops.Op{
 		ops.Define(m("calendar_list", i18n.T("Kalendáře"), "GET /v1/calendars", ops.Read, ops.AllUse,
-			i18n.T("Kalendáře, které vidím, s ID pro event_create.")),
+			i18n.T("Kalendáře, které vidím, s ID pro event_create. Bývá jich víc: společné a jednotlivých lidí (person). connected = propojený s Googlem, iCloudem (caldav) nebo odběrem (ics), zápis se tam hned odešle; read_only = nejde do něj zapisovat; default = sem jdou nové události prostoru. Než zapíšeš „do Evina“ nebo „do školního“ kalendáře, vyber ho tady.")),
 			func(ctx context.Context, c *ops.Call, _ struct{}) (calendarList, error) {
 				list, err := Calendars(ctx, c)
 				if list == nil {
@@ -321,7 +363,7 @@ func Ops() []ops.Op {
 				return NewCalendar(ctx, c, in.Name, in.Space, in.Note, in.Quiet)
 			}),
 		ops.Define(m("calendar_update", i18n.T("Upravit kalendář"), "PATCH /v1/calendars/{id}", ops.Change, ops.Adults,
-			i18n.T("Název, popis, citlivost nebo schování kalendáře.")), updateCalendar),
+			i18n.T("Název, popis, citlivost nebo schování kalendáře, čí je a jestli je výchozí.")), updateCalendar),
 		ops.Define(m("event_list", i18n.T("Události"), "GET /v1/events", ops.Read, ops.AllUse,
 			i18n.T("Události v období (každý výskyt série zvlášť). Událost má začátek a konec; úkol (todo_list) má splnění. Na „co mě dnes čeká“ použij agenda_get.")), Find),
 		ops.Define(m("event_get", i18n.T("Detail události"), "GET /v1/events/{id}", ops.Read, ops.AllUse,
@@ -330,7 +372,7 @@ func Ops() []ops.Op {
 				return One(ctx, c, in.ID, in.Occurrence)
 			}),
 		ops.Define(m("event_create", i18n.T("Nová událost"), "POST /v1/events", ops.Create, ops.People,
-			i18n.T("Schůzka, kroužek, návštěva, akce se začátkem a koncem, také „zablokuj mi čas na úkol“ (todo_id). NEPOUŽÍVEJ na věc, která se má splnit (todo_create: úkol má stav hotovo, událost jen čas), hotový servis (service_log_create) ani práci pro AI (task_create). Odpověď vrací i conflicts: překryvy stejných lidí; řekni je uživateli, zápis proběhl.")),
+			i18n.T("Schůzka, kroužek, návštěva, akce se začátkem a koncem, také „zablokuj mi čas na úkol“ (todo_id). NEPOUŽÍVEJ na věc, která se má splnit (todo_create: úkol má stav hotovo, událost jen čas), hotový servis (service_log_create) ani práci pro AI (task_create). Domácnost mívá víc kalendářů: zmíní-li uživatel konkrétní, dej calendar (ID z calendar_list), u kalendáře člověka calendar_of; jinak stačí space a people. Řekni, do kterého kalendáře se zapsalo. Odpověď vrací i conflicts: překryvy stejných lidí; řekni je uživateli, zápis proběhl.")),
 			func(ctx context.Context, c *ops.Call, in CreateIn) (Saved, error) {
 				ev, err := Create(ctx, c, in)
 				return saved(ctx, c, ev, "", err)
@@ -348,8 +390,12 @@ func Ops() []ops.Op {
 				if err != nil {
 					return Saved{}, err
 				}
+				out, err := outgoing(ctx, c, ev)
+				if err != nil {
+					return Saved{}, err
+				}
 				r, err := notify.Status(ctx, c, ev.ID)
-				return Saved{Event: ev, Reminder: r}, err
+				return Saved{Event: ev, Reminder: r, Outgoing: out}, err
 			}),
 	}
 }

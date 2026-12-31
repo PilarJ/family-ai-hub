@@ -53,7 +53,10 @@ func defaults() Settings {
 const columns = `x.object_id::text, x.principal_id::text, x.enabled, x.days, x.at, x.sections, x.channel, x.weather_alias`
 
 func scan(row pgx.Row, s *Settings) error {
-	return row.Scan(&s.objectID, &s.principal, &s.Enabled, &s.Days, &s.Time, &s.Sections, &s.Channel, &s.Weather)
+	err := row.Scan(&s.objectID, &s.principal, &s.Enabled, &s.Days, &s.Time, &s.Sections, &s.Channel, &s.Weather)
+	// A stored choice may name a section that no longer exists.
+	s.Sections = slices.DeleteFunc(s.Sections, func(key string) bool { return !slices.Contains(allSections(), key) })
+	return err
 }
 
 // load reads the settings of the caller, the defaults when never chosen.
@@ -132,7 +135,8 @@ func noticeText(ctx context.Context, c *ops.Call, n notify.Notice) (notify.Messa
 		return notify.Message{}, false, err
 	}
 	today := recur.DateOf(c.Now, c.Location).String()
-	if !s.Enabled || s.objectID != n.ObjectID || n.Occurrence > today {
+	// No section left means that all that was chosen no longer exists.
+	if !s.Enabled || len(s.Sections) == 0 || s.objectID != n.ObjectID || n.Occurrence > today {
 		return notify.Message{}, false, nil
 	}
 	if n.Occurrence < today {
@@ -166,7 +170,7 @@ type SetIn struct {
 	Enabled  *bool    `json:"enabled,omitempty" desc:"Posílat přehled."`
 	Days     []int    `json:"days,omitempty" desc:"Dny v týdnu, 1 = pondělí až 7 = neděle." max:"7"`
 	Time     string   `json:"time,omitempty" desc:"Čas HH:MM v čase domácnosti." max:"5"`
-	Sections []string `json:"sections,omitempty" desc:"Které části posílat." enum:"events,kids,tasks,overdue,service,payments,energy,weather" max:"8"`
+	Sections []string `json:"sections,omitempty" desc:"Které části posílat." enum:"events,kids,tasks,overdue,service,payments,weather" max:"8"`
 	Channel  string   `json:"channel,omitempty" desc:"hub = jen schránka Hubu, phone = i potvrzený telefon." enum:"hub,phone"`
 	Weather  *string  `json:"weather_alias,omitempty" desc:"Schválený alias počasí z Home Assistantu, prázdné = bez počasí." max:"100"`
 }
@@ -336,7 +340,7 @@ func Ops() []ops.Op {
 	}
 	return []ops.Op{
 		ops.Define(m("digest_get", i18n.T("Co nás dnes čeká"), "GET /v1/digest", ops.Read, ops.AllUse,
-			i18n.T("Stručný přehled dneška: „co nás dnes čeká“. Události, úkoly, resty, servis, platby, energie, počasí. Když je incomplete, řekni, co selhalo, a netvrď, že tam nic není.")),
+			i18n.T("Stručný přehled dneška: „co nás dnes čeká“. Události, úkoly, resty, servis, platby, počasí. Když je incomplete, řekni, co selhalo, a netvrď, že tam nic není.")),
 			func(ctx context.Context, c *ops.Call, in getIn) (Digest, error) { return Get(ctx, c, in.Audience) }),
 		ops.Define(m("digest_settings_get", i18n.T("Nastavení ranního přehledu"), "GET /v1/digest/settings", ops.Read, ops.People,
 			i18n.T("Kdy a kam se mi posílá ranní přehled.")),

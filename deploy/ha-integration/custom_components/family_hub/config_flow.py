@@ -9,10 +9,9 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
-from homeassistant.core import callback
 
 from .api import AuthError, CertificateError, HubClient, HubError, fetch_fingerprint, normalize_url
-from .const import CONF_ALLOW_INSECURE, CONF_FINGERPRINT, CONF_TOKEN, CONF_URL, DOMAIN, OPT_APPLIANCES
+from .const import CONF_ALLOW_INSECURE, CONF_FINGERPRINT, CONF_TOKEN, CONF_URL, DOMAIN
 
 
 class FamilyHubConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -20,11 +19,6 @@ class FamilyHubConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
-
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry):
-        return FamilyHubOptionsFlow()
 
     def _schema(self) -> vol.Schema:
         return vol.Schema({
@@ -98,13 +92,3 @@ def _error_key(err: HubError) -> str:
     if isinstance(err, CertificateError):
         return "certificate"
     return "cannot_connect"
-
-
-class FamilyHubOptionsFlow(config_entries.OptionsFlow):
-    async def async_step_init(self, user_input: dict | None = None):
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        current = self.config_entry.options.get(OPT_APPLIANCES, "")
-        return self.async_show_form(step_id="init", data_schema=vol.Schema({
-            vol.Optional(OPT_APPLIANCES, description={"suggested_value": current}): str,
-        }))

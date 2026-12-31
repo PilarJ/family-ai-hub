@@ -9,7 +9,6 @@ import (
 	"familyhub/internal/core"
 	"familyhub/internal/digest"
 	"familyhub/internal/docs"
-	"familyhub/internal/energy"
 	"familyhub/internal/inventory"
 	"familyhub/internal/kids"
 	"familyhub/internal/lists"
@@ -36,7 +35,6 @@ var Catalog = ops.NewCatalog(
 	docs.Ops(),
 	pets.Ops(),
 	kids.Ops(),
-	energy.Ops(),
 	subs.Ops(),
 	album.Ops(),
 	calendar.Ops(),

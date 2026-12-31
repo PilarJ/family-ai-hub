@@ -14,13 +14,14 @@ from homeassistant import config_entries
 from homeassistant.components.todo import TodoItem, TodoItemStatus, TodoListEntityFeature
 from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry
 
 TOKEN = "hubp_test-token"
 
 
 def summary(**parts):
     base = {"generated_at": "2026-12-30T18:00:00Z", "time_zone": "Europe/Prague", "today": "2026-12-30",
-            "space": "family", "calendar": False, "energy": False, "payments_30d": None, "memories_today": None,
+            "space": "family", "calendar": False, "payments_30d": None, "memories_today": None,
             "tasks": {"today": 1, "overdue": 0, "next_due": "2026-12-30T21:00:00Z", "can_add": True, "more": False,
                       "items": [{"id": "t1", "version": 3, "title": "Koš", "due_date": "2026-12-30"}]},
             "shopping": {"open": 1, "add_to": "l1", "lists": [{"id": "l1", "name": "Nákup", "open": 1}],
@@ -68,9 +69,6 @@ class Hub(BaseHTTPRequestHandler):
             return self.answer(401, {"error": {"message": "Neplatný token."}})
         if self.path == "/v1/me":
             return self.answer(200, {"id": "p1", "display_name": "Nástěnka", "profile": self.state.get("profile", "panel")})
-        if self.path.startswith("/v1/energy/recommendation"):
-            return self.answer(200, {"available": True, "data": "complete", "start": self.state["start"],
-                                     "computed_at": "2026-12-30T18:00:00Z"})
         if self.path.startswith("/v1/events") and "many" in self.state:
             # One occurrence a day, "many" of them; the Hub cuts off at the limit.
             query = parse_qs(urlsplit(self.path).query)
@@ -308,58 +306,41 @@ class Entities(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.e("todo.hub_rodina").todo_items)
         self.assertFalse(self.e("sensor.hub_po_terminu").available)
 
-    async def test_recommendation_is_at_most_half_a_minute_old(self):
-        Hub.state.update(summary=summary(energy=True), start="2026-12-30T20:00:00Z")
+    async def test_an_older_hub_and_leftovers_of_the_energy_sensor(self):
+        registry = entity_registry.async_get(self.hass)
+        registry.entities = {("sensor", "entry1_energy_start"): "sensor.hub_doporuceny_start",
+                             ("sensor", "entry1_last_sync"): "sensor.hub_posledni_sync"}
         self.entry.options = {"appliances": "pračka"}
-        clock = datetime(2026, 12, 30, 18, tzinfo=timezone.utc)
-        with mock.patch("homeassistant.util.dt.utcnow", lambda: clock):
-            await self.coordinator.async_refresh()
-            sensor = self.found["sensor.hub_doporuceny_start"]
-            self.assertEqual(sensor.native_value.hour, 20)
-            Hub.state["start"] = "2026-12-30T22:00:00Z"  # something changed in the Hub
-            # Two polls later at the latest.
-            for _ in range(2):
-                clock += self.coordinator.update_interval
-                await self.coordinator.async_refresh()
-            self.assertEqual(sensor.native_value.hour, 22)
+        Hub.state["summary"] = summary(energy=True)
+        await async_setup_entry(self.hass, self.entry)
+        found = await common.entities(self.hass, self.entry)
+        self.assertNotIn("sensor.hub_doporuceny_start", found)
+        self.assertEqual(list(registry.entities.values()), ["sensor.hub_posledni_sync"])
 
     async def test_an_optional_part_fails_alone(self):
-        self.entry.options = {"appliances": "pračka"}
-        Hub.state.update(summary=summary(calendar=True, energy=True), start="2026-12-30T20:00:00Z")
+        Hub.state["summary"] = summary(calendar=True)
         clock = datetime(2026, 12, 30, 18, tzinfo=timezone.utc)
-        answers = {
-            "/v1/events": (500, 503, 429, 403, "drop", [], {"items": [{"id": "e"}], "more": False}),
-            "/v1/energy": (500, 503, 429, 403, "drop", [], {"available": True}, {"available": True, "start": "brzy"}),
-        }
         with mock.patch("homeassistant.util.dt.utcnow", lambda: clock):
-            for part, hows in answers.items():
-                for how in hows:
-                    with self.subTest(part=part, how=how):
-                        for broken in ({}, {part: how}, {}):
-                            Hub.state["broken"] = broken
-                            clock += timedelta(minutes=1)
-                            await self.coordinator.async_refresh()
-                            self.assertTrue(self.coordinator.last_update_success)
-                            self.assertEqual(self.e("sensor.hub_ukoly_dnes").native_value, 1)
-                            self.assertIsNotNone(self.e("todo.hub_rodina").todo_items)
-                            self.assertIsNotNone(self.e("todo.hub_nakupy").todo_items)
-                            down = bool(broken)
-                            self.assertEqual(self.e("calendar.hub_rodina").available, not (down and part == "/v1/events"))
-                            energy = self.found["sensor.hub_doporuceny_start"]
-                            self.assertEqual(energy.available, not (down and part == "/v1/energy"))
-                            energy.native_value, energy.extra_state_attributes
-                        if part == "/v1/events":
-                            Hub.state["broken"] = {part: how}
-                            with self.assertRaises(HomeAssistantError):
-                                await self.e("calendar.hub_rodina").async_get_events(
-                                    self.hass, clock, clock + timedelta(days=1))
+            for how in (500, 503, 429, 403, "drop", [], {"items": [{"id": "e"}], "more": False}):
+                with self.subTest(how=how):
+                    for broken in ({}, {"/v1/events": how}, {}):
+                        Hub.state["broken"] = broken
+                        clock += timedelta(minutes=1)
+                        await self.coordinator.async_refresh()
+                        self.assertTrue(self.coordinator.last_update_success)
+                        self.assertEqual(self.e("sensor.hub_ukoly_dnes").native_value, 1)
+                        self.assertIsNotNone(self.e("todo.hub_rodina").todo_items)
+                        self.assertIsNotNone(self.e("todo.hub_nakupy").todo_items)
+                        self.assertEqual(self.e("calendar.hub_rodina").available, not broken)
+                    Hub.state["broken"] = {"/v1/events": how}
+                    with self.assertRaises(HomeAssistantError):
+                        await self.e("calendar.hub_rodina").async_get_events(self.hass, clock, clock + timedelta(days=1))
 
     async def test_login_and_the_overview_still_take_everything_down(self):
-        self.entry.options = {"appliances": "pračka"}
-        Hub.state.update(summary=summary(calendar=True, energy=True), start="2026-12-30T20:00:00Z")
+        Hub.state["summary"] = summary(calendar=True)
         clock = datetime(2026, 12, 30, 18, tzinfo=timezone.utc)
         with mock.patch("homeassistant.util.dt.utcnow", lambda: clock):
-            for broken in ({"/v1/events": 401}, {"/v1/energy": 401}, {"/v1/panel": 500}, {"/v1/panel": "drop"}):
+            for broken in ({"/v1/events": 401}, {"/v1/panel": 500}, {"/v1/panel": "drop"}):
                 with self.subTest(broken=broken):
                     Hub.state["broken"] = broken
                     clock += timedelta(minutes=1)

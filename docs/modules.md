@@ -87,7 +87,9 @@ is your own choice.
 
 ## Calendar
 
-Events with a start and an end: meetings, clubs, visits.
+Events with a start and an end: meetings, clubs, visits. The calendars themselves are yours in Google or Apple
+(iCloud); the Hub reads them and writes to them. How to connect them, several common ones and one per member, is in
+[calendar-setup.md](calendar-setup.md).
 
 - **Entry:** **Calendar > New event**. Fill in **Title**, **Calendar**, **Date**,
   **Start time** (empty means all day), optionally **Place**, **For whom**,
@@ -98,8 +100,11 @@ Events with a start and an end: meetings, clubs, visits.
   section **Overlaps with**.
 - **Editing:** on the event page **Edit**, for a series **Change**:
   **only this occurrence**, **this and following**, **the whole series**. Cancelling is under **Cancel event**.
-- **Your own calendar:** **Calendars > New calendar** with a name and the choice
-  **Who will see it**.
+- **Connecting:** **Connections**, every adult their own account. A change made in the Hub is sent within seconds,
+  changes from the other side are read every 5 minutes.
+- **Whose it is:** on the page of a calendar under **Calendars**: common, or one person, whose events they then are.
+  There you also choose the default calendar for new events of the space.
+- **Without Google and Apple:** **Calendars > Calendar only in the Hub**. You will not see it on your phone.
 
 Tell Claude: "Matty has swimming on Thursday from 4 to 5, Eva picks him up." "Block two hours for me on
 Wednesday morning for the tax paperwork task." "What are we doing at the weekend?"
@@ -108,7 +113,8 @@ Wednesday morning for the tax paperwork task." "What are we doing at the weekend
 shown by the panel and voice only if they can see that task too. Sensitive events and calendars are neither on
 the panel nor in voice.
 
-**Limits:** the Hub does not write into a calendar connected read only. One day in the overview shows at most
+**Limits:** the Hub does not write into a calendar connected read only, and refuses a new event for a space where
+it may write to none of the connected ones. One day in the overview shows at most
 50 events; when there are more, the page says the list is not complete.
 
 ## Shopping lists
@@ -179,8 +185,7 @@ One message about what is coming today.
 Tell Claude: "What is on for me today?" "What is today's digest for the family?"
 
 **Who sees it:** everyone gets a digest according to what they can see. Children's chores according to the
-rights of the children's board. Weather and energy from the household only with the right to read the
-household. Of energy, the panel and voice hear only the recommended start times of published appliances.
+rights of the children's board. Weather from the household only with the right to read the household.
 
 **On the phone:** the full text is sent only if everything is family-wide, nothing is sensitive and the values
 from the household may also be heard by the voice assistant. Otherwise a generic message arrives and you find
@@ -255,26 +260,6 @@ insurance?"
 the author of the record.
 
 **Limits:** the Hub does not read text from scans and cancels nothing for you.
-
-## Energy assistant
-
-Advises when to run an appliance. It only advises.
-
-- **Settings** (owner only): **Energy > Energy settings**, select the Home Assistant
-  entities you have allowed, and **Confirm settings**. An empty field means "I don't
-  know".
-- **Appliances** (added by the owner): the link **Appliances**, name and power consumption
-  profile.
-- **Advice:** in **When to start** select the appliance, **Done by** and
-  **Advise me**.
-- **Reminder:** next to the recommended time **Remind me** (needs Tasks switched on).
-
-Tell Claude: "When should I start the washing machine today so it is done by eight in the evening?"
-
-**Who sees it:** adults see the page and the plans. The panel and voice can say only the recommended start.
-
-**Limits:** the Hub switches nothing on. It does not treat missing data as zero, so the advice depends on what
-you have filled in. The estimated saving is only an estimate.
 
 ## Pets
 

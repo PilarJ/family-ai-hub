@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,7 +23,7 @@ func init() {
 	unconfirmed["/calendar/calendars/{id}"] = "content"
 	confirmedInline["/calendar/connections"] = "TestCalendarConnectionPages"
 	confirmedInline["/calendar/bindings/{id}/write"] = "TestCalendarConnectionPages"
-	unconfirmed["/calendar/connections/{id}/choose"] = "reading only; the account was confirmed when added"
+	confirmedInline["/calendar/connections/{id}/choose"] = "TestChooseSeveralCalendars" // when any may be written to
 	unconfirmed["/calendar/connections/{id}/google"] = "only leaves for Google"
 	unconfirmed["/calendar/connections/{id}/password"] = "the same account of the same server; it was confirmed when added"
 	unconfirmed["/calendar/connections/{id}/remove"] = "takes access away"
@@ -99,7 +100,8 @@ func TestCalendarConnectionPages(t *testing.T) {
 		return n
 	}
 	for _, path := range []string{"/calendar/connections", "/calendar/conflicts"} {
-		a.status(a.get("bara", path), http.StatusForbidden)
+		a.status(a.get("dite", path), http.StatusForbidden)
+		a.status(a.get("bara", path), http.StatusOK)
 		a.status(a.get("adam", path), http.StatusOK)
 	}
 	secret := feed.URL + "/tajna-adresa"
@@ -117,7 +119,7 @@ func TestCalendarConnectionPages(t *testing.T) {
 	if !strings.Contains(page, "Škola") || strings.Contains(page, "tajna-adresa") {
 		t.Fatalf("account page: %s", page)
 	}
-	a.status(a.post("adam", account+"/choose", "remote", "feed\nŠkola", "space", "family", "past", "30", "future", "365"), http.StatusSeeOther)
+	a.status(a.post("adam", account+"/choose", "pick", "feed", "space feed", "family", "mode feed", "read", "past", "30", "future", "365"), http.StatusSeeOther)
 	status := a.status(a.get("adam", "/calendar/connections"), http.StatusOK)
 	binding := regexp.MustCompile(`/calendar/bindings/([0-9a-f-]{36})/sync`).FindStringSubmatch(status)[1]
 	a.status(a.post("adam", "/calendar/bindings/"+binding+"/sync"), http.StatusSeeOther)
@@ -144,7 +146,12 @@ func TestCalendarConnectionPages(t *testing.T) {
 	seen := regexp.MustCompile(`name="seen" value="([^"]+)"`).FindStringSubmatch(conflicts)[1]
 	a.status(a.post("adam", form, "keep", "hub", "seen", "x"), http.StatusConflict)
 	a.status(a.post("adam", form, "keep", "hub", "seen", seen), http.StatusSeeOther)
-	a.status(a.post("bara", account+"/password", "remote_password", "x"), http.StatusForbidden)
+	for _, path := range []string{account + "/password", account + "/choose", account + "/google", account + "/remove",
+		"/calendar/bindings/" + binding + "/sync", "/calendar/bindings/" + binding + "/remove", "/calendar/bindings/" + binding + "/write", form} {
+		a.status(a.post("bara", path, "remote_password", "x", "pick", "feed", "sure", "1", "keep", "hub", "seen", seen), http.StatusNotFound)
+		a.status(a.post("dite", path, "remote_password", "x"), http.StatusForbidden)
+	}
+	a.status(a.get("bara", account), http.StatusNotFound)
 	a.status(a.post("adam", account+"/password", "remote_password", "x"), http.StatusBadRequest) // a feed has none
 	a.status(a.post("adam", account+"/remove", "sure", "1"), http.StatusSeeOther)
 	if count("cal_accounts") != 0 {
@@ -264,4 +271,69 @@ func TestEditingAnOccurrenceDoesNotKeepTheSeriesMark(t *testing.T) {
 	if got := famtest.Do[calendar.Saved](w, "adam", "event_get", famtest.Args{"id": one.ID}); got.Quiet || got.Place != "Doma" {
 		t.Errorf("quiet %v, place %q", got.Quiet, got.Place)
 	}
+}
+
+const davList = `<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">%s</d:multistatus>`
+
+// calendarServer offers a calendar that can be written to and one that cannot.
+func calendarServer(t *testing.T) string {
+	one := func(name, right string) string {
+		return `<d:response><d:href>/` + name + `/</d:href><d:propstat><d:prop><d:displayname>` + name + `</d:displayname>
+			<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><d:current-user-principal><d:href>/me/</d:href></d:current-user-principal>
+			<c:calendar-home-set><d:href>/home/</d:href></c:calendar-home-set>
+			<d:current-user-privilege-set><d:privilege><d:` + right + `/></d:privilege></d:current-user-privilege-set></d:prop>
+			<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`
+	}
+	s := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusMultiStatus)
+		_, _ = fmt.Fprintf(rw, davList, one("Rodina", "write")+one("Svátky", "read"))
+	}))
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+func TestChooseSeveralCalendars(t *testing.T) {
+	a, w := moduleApp(t)
+	has(t, a.status(a.get("adam", "/calendar"), http.StatusOK), "Připojit Google nebo Apple")
+	made := a.post("adam", "/calendar/connections", "provider", "caldav", "url", calendarServer(t), "user", "u", "remote_password", "p",
+		"private", "1", "password", ownerPass)
+	a.status(made, http.StatusSeeOther)
+	account := made.Header().Get("Location")
+	page := a.status(a.get("adam", account), http.StatusOK)
+	has(t, page, "Rodina", "Svátky", `value="write"`, "Do tohoto kalendáře tento účet zapisovat nesmí")
+	refs := regexp.MustCompile(`name="pick" value="([^"]+)"`).FindAllStringSubmatch(page, -1)
+	if len(refs) != 2 {
+		t.Fatalf("offered: %v", refs)
+	}
+	family, holidays := refs[0][1], refs[1][1]
+	fields := []string{"pick", family, "pick", holidays, "space " + family, "family", "person " + family, "bara", "mode " + family, "write",
+		"space " + holidays, "family", "mode " + holidays, "read", "past", "30", "future", "365"}
+	count := func() (n int) {
+		w.Must(w.Pool.QueryRow(t.Context(), `SELECT count(*) FROM cal_bindings`).Scan(&n))
+		return n
+	}
+	// Writing asks for the password and keeps what was chosen.
+	asked := a.status(a.post("adam", account+"/choose", fields...), http.StatusOK)
+	if has(t, asked, holidays, "bara"); count() != 0 {
+		t.Fatal("connected without the password")
+	}
+	a.status(a.post("adam", account+"/choose", append(fields, "password", ownerPass)...), http.StatusSeeOther)
+	if count() != 2 {
+		t.Fatalf("%d connected", count())
+	}
+	has(t, a.status(a.get("adam", account), http.StatusOK), "Připojený jako", "čtení i zápis")
+	has(t, a.status(a.get("adam", "/calendar/connections"), http.StatusOK), "Bára")
+	lacks(t, a.status(a.get("adam", "/calendar"), http.StatusOK), "Připojit Google nebo Apple")
+	lacks(t, a.status(a.get("adam", "/events/new"), http.StatusOK), "space:family")
+	// The form cannot ask for more than the account may.
+	a.status(a.post("adam", account+"/choose", "pick", "/nic/", "past", "30", "future", "365"), http.StatusBadRequest)
+
+	// Whose it is and the default are set on its page.
+	list := a.status(a.get("adam", "/calendar/calendars/"), http.StatusOK)
+	cal := regexp.MustCompile(`href="(/calendar/calendars/[0-9a-f-]{36})">Rodina`).FindStringSubmatch(list)[1]
+	has(t, a.status(a.get("adam", cal), http.StatusOK), `name="orig_person" value="bara"`)
+	a.status(a.post("adam", cal, "version", "1", "name", "Rodina", "person", "", "orig_person", "bara", "default", "1"), http.StatusSeeOther)
+	page = a.status(a.get("adam", cal), http.StatusOK)
+	lacks(t, page, "orig_person")
+	has(t, page, "orig_default")
 }

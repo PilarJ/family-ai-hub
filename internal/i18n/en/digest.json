@@ -1,4 +1,5 @@
 {
+ "Stručný přehled dneška: „co nás dnes čeká“. Události, úkoly, resty, servis, platby, počasí. Když je incomplete, řekni, co selhalo, a netvrď, že tam nic není.": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, weather. If it is incomplete, say what failed and do not claim there is nothing.",
  "Události a kdo je má na starost": "Events and who is looking after them",
  "Dětské povinnosti": "Children's chores",
  "Úkoly": "Tasks",
@@ -31,7 +32,6 @@
  "Takovou schválenou hodnotu z Home Assistantu neznám, nebo k ní nemáte přístup.": "I do not know such an approved value from Home Assistant, or you have no access to it.",
  "me = můj přehled (výchozí), family = jen to, co smí slyšet celá rodina (použij, když to bude číst nahlas nebo na společné obrazovce).": "me = my digest (default), family = only what the whole family may hear (use it when it will be read aloud or on a shared screen).",
  "Co nás dnes čeká": "What is on today",
- "Stručný přehled dneška: „co nás dnes čeká“. Události, úkoly, resty, servis, platby, energie, počasí. Když je incomplete, řekni, co selhalo, a netvrď, že tam nic není.": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, energy, weather. If it is incomplete, say what failed and do not claim there is nothing.",
  "Nastavení ranního přehledu": "Morning digest settings",
  "Kdy a kam se mi posílá ranní přehled.": "When and where the morning digest is sent to me.",
  "Nastavit ranní přehled": "Set up the morning digest",
@@ -39,10 +39,8 @@
  "%s – %s do %s": "%s – %s until %s",
  "Resty": "Overdue",
  "Servis a platnosti": "Servicing and expiry",
- "Energie": "Energy",
  "majetek": "assets",
  "doklady": "documents",
  "servis a platnosti": "servicing and expiry",
- "energie": "energy",
  "Přehled za %s nebyl doručen včas a už neplatí.": "The digest for %s was not delivered in time and is no longer valid."
 }

@@ -49,33 +49,43 @@ type Calendar struct {
 	Note     string `json:"note,omitempty"`
 	ReadOnly bool   `json:"read_only,omitempty"` // filled from outside, events cannot be changed here
 	Archived bool   `json:"archived,omitempty"`  // hidden from the choice when writing
+	// Connected is the kind of the service it is kept in step with (google,
+	// caldav, ics); empty for a calendar only in the Hub.
+	Connected string `json:"connected,omitempty"`
+	Person    string `json:"person,omitempty"`  // whose it is; empty = common
+	Default   bool   `json:"default,omitempty"` // new events of its space go here
+
+	PersonID, PersonLogin string `json:"-"`
 }
 
 // Event is an event, or one occurrence of a series.
 type Event struct {
 	core.Object
-	CalendarID   string      `json:"calendar_id"`
-	Calendar     string      `json:"calendar"`
-	Status       string      `json:"status"`
-	AllDay       bool        `json:"all_day"`
-	Start        string      `json:"start"` // local: 2026-12-31 or 2026-12-31T10:00
-	End          string      `json:"end"`   // of whole days the last day
-	StartAt      *time.Time  `json:"start_at,omitempty"`
-	EndAt        *time.Time  `json:"end_at,omitempty"`
-	When         string      `json:"when"` // as people say it
-	TimeZone     string      `json:"time_zone"`
-	Place        string      `json:"place,omitempty"`
-	Note         string      `json:"note,omitempty"`
-	Repeats      string      `json:"repeats,omitempty"`
-	Rule         *recur.Rule `json:"rule,omitempty"`
-	Occurrence   string      `json:"occurrence,omitempty"` // key of this occurrence of a series
-	SeriesID     string      `json:"series_id,omitempty"`  // of a changed occurrence: its series
-	People       []string    `json:"people"`
-	Pickup       string      `json:"pickup,omitempty"`
-	RemindBefore []int       `json:"remind_before"`
-	Prepare      bool        `json:"prepare,omitempty"`
-	TodoID       string      `json:"todo_id,omitempty"`
-	Locked       bool        `json:"locked,omitempty"` // can be changed only where it came from
+	CalendarID string `json:"calendar_id"`
+	Calendar   string `json:"calendar"`
+	// CalendarPerson is whose calendar it is in: the event concerns them too,
+	// without being among People.
+	CalendarPerson string      `json:"calendar_person,omitempty"`
+	Status         string      `json:"status"`
+	AllDay         bool        `json:"all_day"`
+	Start          string      `json:"start"` // local: 2026-12-31 or 2026-12-31T10:00
+	End            string      `json:"end"`   // of whole days the last day
+	StartAt        *time.Time  `json:"start_at,omitempty"`
+	EndAt          *time.Time  `json:"end_at,omitempty"`
+	When           string      `json:"when"` // as people say it
+	TimeZone       string      `json:"time_zone"`
+	Place          string      `json:"place,omitempty"`
+	Note           string      `json:"note,omitempty"`
+	Repeats        string      `json:"repeats,omitempty"`
+	Rule           *recur.Rule `json:"rule,omitempty"`
+	Occurrence     string      `json:"occurrence,omitempty"` // key of this occurrence of a series
+	SeriesID       string      `json:"series_id,omitempty"`  // of a changed occurrence: its series
+	People         []string    `json:"people"`
+	Pickup         string      `json:"pickup,omitempty"`
+	RemindBefore   []int       `json:"remind_before"`
+	Prepare        bool        `json:"prepare,omitempty"`
+	TodoID         string      `json:"todo_id,omitempty"`
+	Locked         bool        `json:"locked,omitempty"` // can be changed only where it came from
 	// Dropped are the exceptions of a series that its new shape no longer has,
 	// only in the answer to the change that dropped them.
 	Dropped []Dropped `json:"dropped_exceptions,omitempty"`
@@ -108,6 +118,7 @@ type row struct {
 	ownQuiet                       bool     // of a changed occurrence: marked sensitive itself
 	source                         string   // the task whose title or term the event took
 	defaultID                      string   // told when nobody is named, when not the author
+	calPersonID                    string   // whose calendar it is in
 }
 
 const eventColumns = core.Columns + `, e.calendar_id::text, cal.title, cl.read_only, e.status, e.all_day, e.start_date::text, e.start_time, e.start_later, e.tz, e.days, e.minutes,
@@ -117,10 +128,11 @@ const eventColumns = core.Columns + `, e.calendar_id::text, cal.title, cl.read_o
 	coalesce((SELECT array_agg(p.display_name ORDER BY ep.position) FROM event_people ep JOIN principals p ON p.id=ep.principal_id WHERE ep.event_id=e.object_id),'{}'),
 	coalesce((SELECT array_agg(x.occurrence) FROM events x JOIN objects xo ON xo.id=x.object_id WHERE x.master_id=e.object_id AND xo.deleted_at IS NULL),'{}'),
 	cal.quiet, coalesce((SELECT mo.quiet FROM objects mo WHERE mo.id=e.master_id), false), e.own_quiet, coalesce(e.copied_from::text,''),
-	coalesce(e.default_id::text,'')`
+	coalesce(e.default_id::text,''), coalesce(cl.person_id::text,''), coalesce(calp.display_name,'')`
 
 const eventFrom = core.From + ` JOIN events e ON e.object_id=o.id JOIN calendars cl ON cl.object_id=e.calendar_id
-	JOIN objects cal ON cal.id=e.calendar_id AND cal.deleted_at IS NULL LEFT JOIN principals pu ON pu.id=e.pickup_id `
+	JOIN objects cal ON cal.id=e.calendar_id AND cal.deleted_at IS NULL LEFT JOIN principals pu ON pu.id=e.pickup_id
+	LEFT JOIN principals calp ON calp.id=cl.person_id `
 
 func scanEvent(c *ops.Call, r pgx.CollectableRow) (ev Event, err error) {
 	var day string
@@ -128,7 +140,7 @@ func scanEvent(c *ops.Call, r pgx.CollectableRow) (ev Event, err error) {
 	if err = r.Scan(append(ev.Dest(), &ev.CalendarID, &ev.Calendar, &x.readOnly, &ev.Status, &x.AllDay, &day, &x.Time, &x.Later, &x.TZ, &x.Days, &x.Minutes,
 		&x.Rule, &x.StartCounts, &x.ExDates, &x.RDates, &x.Place, &x.Note, &x.uid, &x.masterID, &x.key,
 		&x.todoID, &x.pickupID, &ev.Pickup, &x.remind, &x.prepare, &x.locked, &x.people, &ev.People, &x.overridden, &x.calQuiet, &x.seriesQuiet,
-		&x.ownQuiet, &x.source, &x.defaultID)...); err != nil {
+		&x.ownQuiet, &x.source, &x.defaultID, &x.calPersonID, &ev.CalendarPerson)...); err != nil {
 		return ev, err
 	}
 	ev.Object.Done(c.ID)
@@ -410,12 +422,12 @@ func unfold(ctx context.Context, c *ops.Call, w Window, f Filter, add func(Occur
 	}
 	if f.Person != "" {
 		where, args["who"] = append(where, `(e.pickup_id=@who OR EXISTS(SELECT 1 FROM event_people ep WHERE ep.event_id=e.object_id AND ep.principal_id=@who)
-			OR (sp.kind='private' AND o.author_id=@who))`), f.Person
+			OR cl.person_id=@who OR (sp.kind='private' AND o.author_id=@who))`), f.Person
 	}
 	if len(f.concerns) > 0 {
 		where, args["concerns"] = append(where, `(e.pickup_id=ANY(@concerns::uuid[])
 			OR EXISTS(SELECT 1 FROM event_people ep WHERE ep.event_id=e.object_id AND ep.principal_id=ANY(@concerns::uuid[]))
-			OR (sp.kind='private' AND o.author_id=ANY(@concerns::uuid[])))`), f.concerns
+			OR cl.person_id=ANY(@concerns::uuid[]) OR (sp.kind='private' AND o.author_id=ANY(@concerns::uuid[])))`), f.concerns
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
 		where, args["q"] = append(where, `position(lower(@q) in lower(o.title||' '||e.place||' '||e.note))>0`), q
@@ -455,14 +467,23 @@ func unfold(ctx context.Context, c *ops.Call, w Window, f Filter, add func(Occur
 	return whole, nil
 }
 
+// Concerns are the names of those the event is about: its people and whose
+// calendar it is in.
+func (ev Event) Concerns() []string {
+	if ev.CalendarPerson == "" || slices.Contains(ev.People, ev.CalendarPerson) {
+		return ev.People
+	}
+	return append(slices.Clone(ev.People), ev.CalendarPerson)
+}
+
 // Text is the sentence for a person.
 func (ev Event) Text() string {
 	s := fmt.Sprintf(i18n.T("Událost „%s“, %s"), ev.Title, ev.When)
 	if ev.Status == Cancelled {
 		s += i18n.T(", zrušena")
 	}
-	if len(ev.People) > 0 {
-		s += i18n.T(". Pro: ") + strings.Join(ev.People, ", ")
+	if who := ev.Concerns(); len(who) > 0 {
+		s += i18n.T(". Pro: ") + strings.Join(who, ", ")
 	}
 	if ev.Pickup != "" {
 		s += i18n.T(". Vyzvedává: ") + ev.Pickup
@@ -486,13 +507,16 @@ func GetCalendar(ctx context.Context, c *ops.Call, id string) (Calendar, error) 
 }
 
 func calendars(ctx context.Context, c *ops.Call, where string, args pgx.NamedArgs) ([]Calendar, error) {
-	rows, err := c.Tx.Query(ctx, `SELECT `+core.Columns+`, cl.note, cl.read_only, o.archived_at IS NOT NULL`+core.From+` JOIN calendars cl ON cl.object_id=o.id
+	rows, err := c.Tx.Query(ctx, `SELECT `+core.Columns+`, cl.note, cl.read_only, o.archived_at IS NOT NULL, coalesce(cl.person_id::text,''),
+		coalesce(per.display_name,''), coalesce(per.name,''), coalesce(cl.default_for=o.space_id,false),
+		coalesce((SELECT a.provider FROM cal_bindings b JOIN cal_accounts a ON a.id=b.account_id WHERE b.calendar_id=cl.object_id LIMIT 1),'')`+
+		core.From+` JOIN calendars cl ON cl.object_id=o.id LEFT JOIN principals per ON per.id=cl.person_id
 		WHERE `+core.Visible("o")+` AND (`+where+`) ORDER BY o.created_at, o.id`, core.Args(c, args))
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (x Calendar, err error) {
-		err = r.Scan(append(x.Dest(), &x.Note, &x.ReadOnly, &x.Archived)...)
+		err = r.Scan(append(x.Dest(), &x.Note, &x.ReadOnly, &x.Archived, &x.PersonID, &x.Person, &x.PersonLogin, &x.Default, &x.Connected)...)
 		x.Object.Done(c.ID)
 		return x, err
 	})
@@ -513,29 +537,6 @@ func NewCalendar(ctx context.Context, c *ops.Call, name, space, note string, qui
 		return Calendar{}, err
 	}
 	return GetCalendar(ctx, c, o.ID)
-}
-
-// defaultCalendar is the first writable calendar of the space, made when there
-// is none yet.
-func defaultCalendar(ctx context.Context, c *ops.Call, space string) (Calendar, error) {
-	a, err := core.SpaceFor(c, space)
-	if err != nil {
-		return Calendar{}, err
-	}
-	// Two first events at once must not make two calendars.
-	if _, err := c.Tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('calendar.default.'||$1::text,0))`, a.Space.ID); err != nil {
-		return Calendar{}, err
-	}
-	list, err := calendars(ctx, c, `o.space_id=@space AND NOT cl.read_only AND o.archived_at IS NULL`, pgx.NamedArgs{"space": a.Space.ID})
-	if err != nil {
-		return Calendar{}, err
-	}
-	if len(list) > 0 {
-		return list[0], nil
-	}
-	name := map[domain.SpaceKind]string{domain.SpacePrivate: i18n.T("Můj kalendář"), domain.SpaceFamily: i18n.T("Rodinný kalendář"),
-		domain.SpaceParents: i18n.T("Kalendář rodičů"), domain.SpaceHome: i18n.T("Kalendář domácnosti")}[a.Space.Kind]
-	return NewCalendar(ctx, c, name, a.Space.Slug, "", false)
 }
 
 // byDefault is who is told, and who prepares, when the event names nobody.

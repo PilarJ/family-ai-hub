@@ -267,14 +267,15 @@ func change(ctx context.Context, c *ops.Call, o *core.Object, x row, quiet *bool
 // CreateIn are the parameters of a new event.
 type CreateIn struct {
 	Title        string   `json:"title,omitempty" desc:"Název, krátce. Jen u todo_id ho lze vynechat (převezme se z úkolu)." max:"300"`
-	Calendar     string   `json:"calendar,omitempty" desc:"ID kalendáře z calendar_list. Bez něj se použije kalendář prostoru space."`
+	Calendar     string   `json:"calendar,omitempty" desc:"ID kalendáře z calendar_list. Bez něj se použije výchozí kalendář prostoru space."`
+	CalendarOf   string   `json:"calendar_of,omitempty" desc:"Bez calendar: do kalendáře tohoto člověka („do Evina kalendáře“; jméno, me = můj). Když ho nemá nebo jich má víc bez výchozího, zápis se odmítne." max:"100"`
 	Space        string   `json:"space,omitempty" desc:"Bez calendar: komu má být vidět (slug z whoami). Bez obojího je soukromá."`
 	Start        string   `json:"start,omitempty" desc:"Začátek místním časem: RRRR-MM-DD = celodenní, RRRR-MM-DDTHH:MM = přesný čas." max:"40"`
 	End          string   `json:"end,omitempty" desc:"Konec; u celodenní poslední den. Bez něj hodina, resp. jeden den." max:"40"`
 	TimeZone     string   `json:"time_zone,omitempty" desc:"IANA zóna, jen když se liší od domácnosti." max:"60"`
 	Place        string   `json:"place,omitempty" desc:"Místo." max:"300"`
 	Note         string   `json:"note,omitempty" desc:"Poznámka." max:"4000"`
-	People       []string `json:"people,omitempty" desc:"Koho se událost týká (jména lidí s přístupem do prostoru, me = já)." max:"20"`
+	People       []string `json:"people,omitempty" desc:"Koho se událost týká (jména lidí s přístupem do prostoru, me = já). Jediný člověk s vlastním připojeným kalendářem: bez calendar se zapíše do něj." max:"20"`
 	Pickup       string   `json:"pickup,omitempty" desc:"Kdo vyzvedává." max:"100"`
 	RemindBefore []int    `json:"remind_before,omitempty" desc:"Upozornit tolik minut před začátkem. Jen u přesného času, bez uvedení se neupozorňuje." max:"10"`
 	Prepare      bool     `json:"prepare,omitempty" desc:"Den předem založit úkol na přípravu."`
@@ -397,7 +398,7 @@ func Create(ctx context.Context, c *ops.Call, in CreateIn) (Event, error) {
 	if in.Calendar != "" {
 		cal, err = GetCalendar(ctx, c, in.Calendar)
 	} else {
-		cal, err = defaultCalendar(ctx, c, in.Space)
+		cal, err = chosenCalendar(ctx, c, in)
 	}
 	if err != nil {
 		return Event{}, err
@@ -439,6 +440,9 @@ func Create(ctx context.Context, c *ops.Call, in CreateIn) (Event, error) {
 		}
 	}
 	if err := refresh(ctx, c, id); err != nil {
+		return Event{}, err
+	}
+	if err := sendSoon(ctx, c, cal.ID); err != nil {
 		return Event{}, err
 	}
 	return Get(ctx, c, id)
@@ -850,6 +854,9 @@ func Update(ctx context.Context, c *ops.Call, in UpdateIn) (Event, string, error
 			return Event{}, "", err
 		}
 	}
+	if err := sendSoon(ctx, c, before.CalendarID); err != nil {
+		return Event{}, "", err
+	}
 	ev, err := Get(ctx, c, id)
 	if err != nil {
 		return ev, "", err
@@ -1110,6 +1117,9 @@ func Cancel(ctx context.Context, c *ops.Call, in CancelIn) (Event, error) {
 	if err := refresh(ctx, c, t.o.ID); err != nil {
 		return Event{}, err
 	}
+	if err := sendSoon(ctx, c, t.ev.CalendarID); err != nil {
+		return Event{}, err
+	}
 	ev, err := Get(ctx, c, t.o.ID)
 	if err == nil && t.scope == scopeThis {
 		if o, ok := t.ev.row.At(t.key, c.Location); ok {
@@ -1134,12 +1144,16 @@ const (
 	maxConflicts = 10
 )
 
-// who an event concerns: its people and the one who picks up; a private event
+// who an event concerns: its people, the one who picks up and whose calendar it
+// is in; a private event
 // without names concerns its owner.
 func (ev Event) who() []string {
 	out := slices.Clone(ev.row.people)
 	if ev.row.pickupID != "" {
 		out = append(out, ev.row.pickupID)
+	}
+	if p := ev.row.calPersonID; p != "" && !slices.Contains(out, p) {
+		out = append(out, p)
 	}
 	if len(out) == 0 && ev.SpaceKind == domain.SpacePrivate {
 		out = append(out, ev.byDefault())
@@ -1183,7 +1197,7 @@ func Conflicts(ctx context.Context, c *ops.Call, ev Event) (out []Conflict, whol
 			if len(out) == maxConflicts {
 				return out, false, nil // the first ones are enough to warn, but there are more
 			}
-			out = append(out, Conflict{other.ID, other.Occurrence, other.Title, other.When, other.People})
+			out = append(out, Conflict{other.ID, other.Occurrence, other.Title, other.When, other.Concerns()})
 		}
 	}
 	return out, whole, nil

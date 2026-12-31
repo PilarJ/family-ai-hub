@@ -13,6 +13,7 @@ import (
 
 	"familyhub/internal/agenda"
 	"familyhub/internal/calendar"
+	"familyhub/internal/calendar/calsync"
 	"familyhub/internal/domain"
 	"familyhub/internal/i18n"
 	"familyhub/internal/ops"
@@ -101,7 +102,9 @@ type calendarView struct {
 	Prev, Next, Week string
 	MonthLink        string
 	Days             []calendarDay
-	CanAdd, Owner    bool
+	CanAdd           bool
+	MayConnect       bool // may connect an account of their own
+	Connected        bool // sees a calendar of another service
 }
 
 // maxDayEvents bounds the rows of the page: a long event makes one in every day
@@ -120,7 +123,7 @@ func (u *UI) calendarPage(w http.ResponseWriter, r *http.Request, id *domain.Ide
 		from = today
 	}
 	month := r.URL.Query().Get("view") == "month"
-	v := calendarView{Month: month, CanAdd: u.cfg.Modules.May(r.Context(), id, "event_create"), Owner: isOwner(id)}
+	v := calendarView{Month: month, CanAdd: u.cfg.Modules.May(r.Context(), id, "event_create"), MayConnect: calsync.MayConnect(id)}
 	var days int
 	var prev, next recur.Date
 	if month {
@@ -144,6 +147,14 @@ func (u *UI) calendarPage(w http.ResponseWriter, r *http.Request, id *domain.Ide
 	v.Prev, v.Next, v.Week, v.MonthLink = link(kind, prev), link(kind, next), link("week", from), link("month", from)
 	var events map[recur.Date][]calendar.Event
 	whole := true
+	if v.MayConnect {
+		list, err := u.calendars(r, id)
+		if err != nil {
+			u.fail(w, r, id, err)
+			return
+		}
+		v.Connected = anyConnected(list)
+	}
 	err = u.cfg.Modules.Within(r.Context(), id, "event_list", "", ops.Read, func(c *ops.Call) (err error) {
 		events, whole, err = calendar.Days(r.Context(), c, calendar.Window{From: from, To: from.AddDays(days), Loc: loc}, calendar.Filter{}, maxDayEvents)
 		return err
@@ -168,8 +179,8 @@ func (u *UI) calendarPage(w http.ResponseWriter, r *http.Request, id *domain.Ide
 				row.Time = ev.StartAt.In(loc).Format("15:04") + "–" + ev.EndAt.In(loc).Format("15:04")
 			}
 			meta := []string{}
-			if len(ev.People) > 0 {
-				meta = append(meta, strings.Join(ev.People, ", "))
+			if who := ev.Concerns(); len(who) > 0 {
+				meta = append(meta, strings.Join(who, ", "))
 			}
 			if ev.Pickup != "" {
 				meta = append(meta, i18n.T("vyzvedává ")+ev.Pickup)
@@ -279,19 +290,51 @@ var eventRemindOptions = []option{{"", i18n.T("neupozorňovat")}, {"0", i18n.T("
 
 var repeatOptions = []option{{"", i18n.T("neopakovat")}, {"daily", i18n.T("každý den")}, {"weekly", i18n.T("každý týden")}, {"monthly", i18n.T("každý měsíc")}, {"yearly", i18n.T("každý rok")}}
 
-func (u *UI) eventTargets(r *http.Request, id *domain.Identity) ([]option, error) {
+// calendars are those the person sees, whether they may list them or not.
+func (u *UI) calendars(r *http.Request, id *domain.Identity) ([]calendar.Calendar, error) {
+	if !u.cfg.Modules.May(r.Context(), id, "calendar_list") {
+		return nil, nil
+	}
 	list, err := ops.Run[struct {
 		Items []calendar.Calendar `json:"items"`
 	}](r.Context(), u.cfg.Modules, id, "calendar_list", map[string]any{})
+	return list.Items, err
+}
+
+func anyConnected(list []calendar.Calendar) bool {
+	return slices.ContainsFunc(list, func(c calendar.Calendar) bool { return c.Connected != "" })
+}
+
+// eventTargets offers connected calendars first and the default ones before the
+// others; the first one is what a form left alone means.
+func (u *UI) eventTargets(r *http.Request, id *domain.Identity) ([]option, error) {
+	list, err := u.calendars(r, id)
 	if err != nil {
 		return nil, err
 	}
 	var out []option
 	has := map[string]bool{}
-	for _, c := range list.Items {
+	rank := func(c calendar.Calendar) int {
+		switch {
+		case c.Connected != "" && c.Default:
+			return 0
+		case c.Connected != "":
+			return 1
+		}
+		return 2
+	}
+	slices.SortStableFunc(list, func(a, b calendar.Calendar) int { return rank(a) - rank(b) })
+	for _, c := range list {
 		if c.Writable && !c.ReadOnly && !c.Archived {
-			out = append(out, option{"cal:" + c.ID, c.Title + " (" + c.Visibility + ")"})
+			label := c.Title + " (" + c.Visibility
+			if c.Person != "" {
+				label += ", " + c.Person
+			}
+			out = append(out, option{"cal:" + c.ID, label + ")"})
 			has[c.Space] = true
+		}
+		if c.Connected != "" && c.Connected != calsync.ICS {
+			has[c.Space] = true // no calendar only in the Hub beside it
 		}
 	}
 	// Spaces without a calendar get one with the first event.
@@ -551,9 +594,9 @@ func (u *UI) eventCancel(w http.ResponseWriter, r *http.Request, id *domain.Iden
 }
 
 type calendarsView struct {
-	Items         []calendar.Calendar
-	Spaces        []spaceOption
-	CanAdd, Owner bool
+	Items                         []calendar.Calendar
+	Spaces                        []spaceOption
+	CanAdd, MayConnect, Connected bool
 }
 
 func (u *UI) calendarList(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
@@ -566,7 +609,7 @@ func (u *UI) calendarList(w http.ResponseWriter, r *http.Request, id *domain.Ide
 	}
 	u.render(w, r, id, http.StatusOK, "calendar_list", i18n.T("Kalendáře"), domain.ModCalendar, calendarsView{
 		Items: list.Items, Spaces: spaces(id, func(a domain.Access) bool { return a.CanWrite() }),
-		CanAdd: u.cfg.Modules.May(r.Context(), id, "calendar_create"), Owner: isOwner(id)})
+		CanAdd: u.cfg.Modules.May(r.Context(), id, "calendar_create"), MayConnect: calsync.MayConnect(id), Connected: anyConnected(list.Items)})
 }
 
 func (u *UI) calendarCreate(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
@@ -584,6 +627,11 @@ func (u *UI) calendarDone(w http.ResponseWriter, r *http.Request, id *domain.Ide
 	redirect(w, r, "/calendar/calendars/?msg=saved")
 }
 
+type calendarDetailView struct {
+	calendar.Calendar
+	People []option
+}
+
 func (u *UI) calendarDetail(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
 	var cal calendar.Calendar
 	err := u.cfg.Modules.Within(r.Context(), id, "calendar_list", "", ops.Read, func(c *ops.Call) (err error) {
@@ -594,13 +642,25 @@ func (u *UI) calendarDetail(w http.ResponseWriter, r *http.Request, id *domain.I
 		u.fail(w, r, id, err)
 		return
 	}
-	u.render(w, r, id, http.StatusOK, "calendar_detail", cal.Title, domain.ModCalendar, cal)
+	v := calendarDetailView{Calendar: cal}
+	if v.People, err = u.calendarPeople(r, id, cal.SpaceID); err != nil {
+		u.fail(w, r, id, err)
+		return
+	}
+	u.render(w, r, id, http.StatusOK, "calendar_detail", cal.Title, domain.ModCalendar, v)
 }
 
 func (u *UI) calendarSave(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
 	version, _ := strconv.Atoi(r.PostFormValue("version"))
 	args := map[string]any{"id": r.PathValue("id"), "version": version, "name": formText(r, "name"), "note": formText(r, "note"),
 		"quiet": r.PostFormValue("quiet") == "1", "archived": r.PostFormValue("archived") == "1"}
+	// Sent only when changed: whose it is may be somebody no longer offered.
+	if person := r.PostFormValue("person"); person != r.PostFormValue("orig_person") {
+		args["person"] = person
+	}
+	if on := r.PostFormValue("default"); on != r.PostFormValue("orig_default") {
+		args["default"] = on == "1"
+	}
 	var cal calendar.Calendar
 	err := u.cfg.Modules.Within(r.Context(), id, "calendar_list", "", ops.Read, func(c *ops.Call) (err error) {
 		cal, err = calendar.GetCalendar(r.Context(), c, r.PathValue("id"))

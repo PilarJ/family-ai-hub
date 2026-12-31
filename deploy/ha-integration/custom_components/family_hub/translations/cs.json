@@ -57,19 +57,6 @@
       "reconfigure_successful": "Připojení změněno."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Volitelné části",
-        "data": {
-          "appliances": "Spotřebiče pro doporučený start"
-        },
-        "data_description": {
-          "appliances": "Názvy z Hubu oddělené čárkou; prázdné = bez senzoru."
-        }
-      }
-    }
-  },
   "entity": {
     "todo": {
       "family": {
@@ -108,9 +95,6 @@
       },
       "memories": {
         "name": "Vzpomínky dnes"
-      },
-      "energy_start": {
-        "name": "Doporučený start"
       },
       "last_sync": {
         "name": "Poslední synchronizace"

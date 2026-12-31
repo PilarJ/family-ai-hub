@@ -1721,7 +1721,7 @@
         "readOnlyHint": true,
         "title": "What is on today"
       },
-      "description": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, energy, weather. If it is incomplete, say what failed and do not claim there is nothing.",
+      "description": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, weather. If it is incomplete, say what failed and do not claim there is nothing.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1805,7 +1805,6 @@
                 "overdue",
                 "service",
                 "payments",
-                "energy",
                 "weather"
               ],
               "type": "string"
@@ -5811,370 +5810,6 @@
     {
       "annotations": {
         "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Energy status"
-      },
-      "description": "Production, consumption, battery, prices and forecast now, with what is missing. For “how much are we producing now”. A single value of the household is read by home_read.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "name": "energy_status",
-      "title": "Energy status"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "When to run appliances"
-      },
-      "description": "For “when should I wash and then dry today by 8 pm?”: appliances in order and a due time. Records nothing and switches nothing on; a reminder is created only by energy_remind, when the person asks for it.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "appliances": {
-            "description": "Appliance names in the order they should run: [\"washing machine\",\"dryer\"].",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 6,
-            "type": "array"
-          },
-          "deadline": {
-            "description": "When everything must be finished, local time: HH:MM means today, otherwise YYYY-MM-DDTHH:MM. If not given, within 24 hours.",
-            "maxLength": 20,
-            "type": "string"
-          },
-          "gap_minutes": {
-            "description": "Shortest pause between appliances in minutes.",
-            "maximum": 720,
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "appliances"
-        ],
-        "type": "object"
-      },
-      "name": "energy_plan",
-      "title": "When to run appliances"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Recommended start"
-      },
-      "description": "Only the recommended start, data availability and calculation time, for Home Assistant and the panel. For explanation and prices use energy_plan.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "appliances": {
-            "description": "Appliance names in the order they should run: [\"washing machine\",\"dryer\"].",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 6,
-            "type": "array"
-          },
-          "deadline": {
-            "description": "When everything must be finished, local time: HH:MM means today, otherwise YYYY-MM-DDTHH:MM. If not given, within 24 hours.",
-            "maxLength": 20,
-            "type": "string"
-          },
-          "gap_minutes": {
-            "description": "Shortest pause between appliances in minutes.",
-            "maximum": 720,
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "appliances"
-        ],
-        "type": "object"
-      },
-      "name": "energy_recommendation",
-      "title": "Recommended start"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false,
-        "title": "Remind me to start"
-      },
-      "description": "Creates a reminder for the recommended start. Use only when the person explicitly asks for it after the recommendation.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "appliances": {
-            "description": "Same as in energy_plan.",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 6,
-            "type": "array"
-          },
-          "deadline": {
-            "description": "Same as in energy_plan.",
-            "maxLength": 20,
-            "type": "string"
-          },
-          "gap_minutes": {
-            "description": "Same as in energy_plan.",
-            "maximum": 720,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "request_id": {
-            "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-            "maxLength": 200,
-            "type": "string"
-          },
-          "space": {
-            "description": "Who will see the reminder; if not given, only you.",
-            "maxLength": 500,
-            "type": "string"
-          },
-          "start": {
-            "description": "Only the start of the first run; the others are filled in as cheaply as possible. Without starts and start the recommended window applies.",
-            "maxLength": 40,
-            "type": "string"
-          },
-          "starts": {
-            "description": "Starts of all runs of the chosen window from energy_plan (runs[].start, RFC 3339), in the order of the appliances. They are saved exactly like that, or rejected.",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 6,
-            "type": "array"
-          }
-        },
-        "required": [
-          "appliances"
-        ],
-        "type": "object"
-      },
-      "name": "energy_remind",
-      "title": "Remind me to start"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Energy settings"
-      },
-      "description": "Confirmed entities, limits and tariffs. Only for the Hub owner.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "name": "energy_config_get",
-      "title": "Energy settings"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": true,
-        "openWorldHint": false,
-        "readOnlyHint": true,
-        "title": "Appliances"
-      },
-      "description": "Appliances that energy_plan knows, with their power draw.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {},
-        "type": "object"
-      },
-      "name": "energy_appliance_list",
-      "title": "Appliances"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false,
-        "title": "Add appliance"
-      },
-      "description": "The owner adds an appliance. Do not invent the power draw and length, ask.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "min_run_minutes": {
-            "description": "Shortest run time; a shorter profile continues with the last power draw.",
-            "maximum": 1440,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "name": {
-            "description": "What the appliance is called at home: washing machine, dryer, water heater.",
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          },
-          "phase": {
-            "description": "Phase it runs on; 3f = three-phase. If not given, it is assumed it may be on any.",
-            "enum": [
-              "L1",
-              "L2",
-              "L3",
-              "3f"
-            ],
-            "maxLength": 500,
-            "type": "string"
-          },
-          "profile": {
-            "description": "Power draw by segments in the order it runs.",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "kw": {
-                  "description": "Average power draw in the segment in kW.",
-                  "maximum": 50,
-                  "minimum": 0.01,
-                  "type": "number"
-                },
-                "minutes": {
-                  "description": "Segment length in minutes.",
-                  "maximum": 1440,
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "minutes",
-                "kw"
-              ],
-              "type": "object"
-            },
-            "maxItems": 48,
-            "type": "array"
-          },
-          "request_id": {
-            "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-            "maxLength": 200,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "profile"
-        ],
-        "type": "object"
-      },
-      "name": "energy_appliance_create",
-      "title": "Add appliance"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
-        "idempotentHint": false,
-        "openWorldHint": false,
-        "readOnlyHint": false,
-        "title": "Edit appliance"
-      },
-      "description": "The owner changes or retires an appliance. The whole description is sent.",
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "archived": {
-            "description": "true = the appliance is no longer at home.",
-            "type": "boolean"
-          },
-          "id": {
-            "description": "Appliance ID.",
-            "maxLength": 500,
-            "minLength": 1,
-            "type": "string"
-          },
-          "min_run_minutes": {
-            "description": "Shortest run time in minutes.",
-            "maximum": 1440,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "name": {
-            "description": "Name.",
-            "maxLength": 100,
-            "minLength": 1,
-            "type": "string"
-          },
-          "phase": {
-            "description": "Phase it runs on.",
-            "enum": [
-              "L1",
-              "L2",
-              "L3",
-              "3f"
-            ],
-            "maxLength": 500,
-            "type": "string"
-          },
-          "profile": {
-            "description": "The whole power draw by segments.",
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "kw": {
-                  "description": "Average power draw in the segment in kW.",
-                  "maximum": 50,
-                  "minimum": 0.01,
-                  "type": "number"
-                },
-                "minutes": {
-                  "description": "Segment length in minutes.",
-                  "maximum": 1440,
-                  "minimum": 1,
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "minutes",
-                "kw"
-              ],
-              "type": "object"
-            },
-            "maxItems": 48,
-            "type": "array"
-          },
-          "request_id": {
-            "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-            "maxLength": 200,
-            "type": "string"
-          },
-          "version": {
-            "description": "The version you saw.",
-            "minimum": 1,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "profile"
-        ],
-        "type": "object"
-      },
-      "name": "energy_appliance_update",
-      "title": "Edit appliance"
-    },
-    {
-      "annotations": {
-        "destructiveHint": false,
         "idempotentHint": false,
         "openWorldHint": false,
         "readOnlyHint": false,
@@ -7281,7 +6916,7 @@
         "readOnlyHint": true,
         "title": "Calendars"
       },
-      "description": "Calendars I can see, with IDs for event_create.",
+      "description": "Calendars I can see, with IDs for event_create. There are often several: common ones and those of single people (person). connected = kept in step with Google, iCloud (caldav) or a subscription (ics), a change is sent there at once; read_only = it cannot be written to; default = new events of the space go here. Before writing “to Eva's” or “to the school” calendar, pick it here.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {},
@@ -7344,12 +6979,16 @@
         "readOnlyHint": false,
         "title": "Edit calendar"
       },
-      "description": "Name, description, sensitivity or hiding of a calendar.",
+      "description": "Name, description, sensitivity or hiding of a calendar, whose it is and whether it is the default.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "archived": {
             "description": "Hide from the choices when writing.",
+            "type": "boolean"
+          },
+          "default": {
+            "description": "Default for new events of its space; the current default stops being one.",
             "type": "boolean"
           },
           "id": {
@@ -7366,6 +7005,11 @@
           "note": {
             "description": "Description.",
             "maxLength": 1000,
+            "type": "string"
+          },
+          "person": {
+            "description": "Whose calendar it is: the name of a person who can see it (me = mine), empty = common.",
+            "maxLength": 100,
             "type": "string"
           },
           "quiet": {
@@ -7482,13 +7126,18 @@
         "readOnlyHint": false,
         "title": "New event"
       },
-      "description": "An appointment, club, visit or occasion with a start and an end, also “block time for a task” (todo_id). DO NOT USE for something to be done (todo_create: a task has a done state, an event only a time), completed servicing (service_log_create) or work for AI (task_create). The reply also returns conflicts: overlaps for the same people; tell the user about them, the event was written.",
+      "description": "An appointment, club, visit or occasion with a start and an end, also “block time for a task” (todo_id). DO NOT USE for something to be done (todo_create: a task has a done state, an event only a time), completed servicing (service_log_create) or work for AI (task_create). The household often has several calendars: when the user names one, give calendar (ID from calendar_list), for a person's calendar calendar_of; otherwise space and people are enough. Say which calendar it went to. The reply also returns conflicts: overlaps for the same people; tell the user about them, the event was written.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "calendar": {
-            "description": "Calendar ID from calendar_list. Without it, the calendar of the space in space is used.",
+            "description": "Calendar ID from calendar_list. Without it the default calendar of the space is used.",
             "maxLength": 500,
+            "type": "string"
+          },
+          "calendar_of": {
+            "description": "Without calendar: into this person's calendar (“to Eva's calendar”; a name, me = mine). Refused when they have none, or several without a default.",
+            "maxLength": 100,
             "type": "string"
           },
           "end": {
@@ -7502,7 +7151,7 @@
             "type": "string"
           },
           "people": {
-            "description": "Who the event concerns (names of people with access to the space, me = myself).",
+            "description": "Whom the event concerns (names of people with access to the space, me = I). A single person with their own connected calendar: without calendar it is written there.",
             "items": {
               "type": "string"
             },

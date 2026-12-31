@@ -234,7 +234,7 @@ A browser session alone is not enough (stolen or forgotten). The owner's passwor
 
 ### Calendar synchronization
 
-The family calendar (CalDAV, ICS subscription, Google) is downloaded and written by `api`, not by the gateway: it needs the database and the file key with which the account credentials are encrypted. It dials only the addresses of accounts the owner entered, through the same address rule as the gateway (`internal/netguard`); the owner must allow a server in the home network on the account. The public service does not read the account credentials and does not synchronize. In the `host` network `api` already has a way out because of the published port.
+The family calendar (CalDAV, ICS subscription, Google) is downloaded and written by `api`, not by the gateway: it needs the database and the file key with which the account credentials are encrypted. It dials only the addresses of accounts adult members entered, through the same address rule as the gateway (`internal/netguard`); only the owner can allow a server in the home network, on an account of their own. A change of an event leaves a row in `cal_changes`, whichever process made it; the loop in `api` looks for them every few seconds. The public service does not read the account credentials and does not synchronize. In the `host` network `api` already has a way out because of the published port.
 
 ## Code conventions
 

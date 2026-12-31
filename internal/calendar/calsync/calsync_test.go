@@ -51,6 +51,11 @@ func connect(t *testing.T, in NewAccount) hub {
 	return h
 }
 
+// Choose starts reading one remote calendar.
+func (s Service) Choose(ctx context.Context, id *domain.Identity, account string, remote Remote, space string, past, future int) error {
+	return s.ChooseAll(ctx, id, account, []Choice{{Remote: remote, Space: space}}, past, future)
+}
+
 func (h hub) sync() {
 	h.T.Helper()
 	if err := h.s.Sync(ctx, h.binding); err != nil {
@@ -239,8 +244,8 @@ func TestConflictKeepsBothVersions(t *testing.T) {
 	if len(conflicts) != 2 || dav.puts != 0 {
 		t.Fatalf("conflicts %d, writes %d", len(conflicts), dav.puts)
 	}
-	if _, err := h.s.Conflicts(ctx, h.IDs["bara"]); domain.AsError(err).Code != domain.ErrForbidden.Code {
-		t.Error("a parent who is not the owner and conflicts: ", err)
+	if list, err := h.s.Conflicts(ctx, h.IDs["bara"]); err != nil || len(list) != 0 {
+		t.Error("another parent and the conflicts: ", list, err)
 	}
 	for _, c := range conflicts {
 		h.Must(h.s.Resolve(ctx, h.IDs["adam"], c.ID, c.Hub.Title == "Hub a", c.Seen))
@@ -308,10 +313,10 @@ func TestRevokedAccessStopsSync(t *testing.T) {
 	}
 }
 
-func TestOnlyTheOwnerConnects(t *testing.T) {
+func TestOnlyAdultsConnect(t *testing.T) {
 	w := famtest.New(t, catalog)
 	s := Service{Runner: w.Runner}
-	for _, who := range []string{"bara", "dite", "cizi", "panel", "hlas"} {
+	for _, who := range []string{"dite", "panel", "hlas"} {
 		if _, err := s.Connect(ctx, w.IDs[who], NewAccount{Provider: ICS, URL: "https://example.org/x.ics"}); domain.AsError(err).Code != domain.ErrForbidden.Code {
 			t.Errorf("%s connecting: %v", who, err)
 		}
@@ -546,7 +551,7 @@ func TestNewPassword(t *testing.T) {
 	}
 	account := h.status().AccountID
 	h.Must(h.s.SetPassword(ctx, h.IDs["adam"], account, "nove-heslo"))
-	if err := h.s.SetPassword(ctx, h.IDs["bara"], account, "x"); domain.AsError(err).Code != domain.ErrForbidden.Code {
+	if err := h.s.SetPassword(ctx, h.IDs["bara"], account, "x"); domain.AsError(err).Code != domain.ErrNotFound.Code {
 		t.Errorf("another adult: %v", err)
 	}
 	h.Must(h.s.Tick(ctx)) // at once, without the delay after a failure

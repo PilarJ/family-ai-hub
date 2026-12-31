@@ -2,17 +2,25 @@
 <p class="meta">{{.Label}}</p>
 {{if .Problem}}<p class="error" role="alert">{{.Problem}}</p>{{end}}
 {{if eq .Account.Provider "google"}}<section class="card">
-<p>V Google Cloud Console musí mít klient jako povolenou adresu přesměrování <code>{{.Callback}}</code>.</p>
+{{if .Owner}}<p>V Google Cloud Console musí mít klient jako povolenou adresu přesměrování <code>{{.Callback}}</code>.</p>{{end}}
 <form method="post" action="/calendar/connections/{{.Account.ID}}/google"><button>{{if .Account.Ready}}Přihlásit znovu{{else}}Přihlásit se do Googlu{{end}}</button></form>
 </section>{{end}}
-{{if .Remotes}}<h2>Vyberte kalendář</h2>
-<form class="card" method="post" action="/calendar/connections/{{.Account.ID}}/choose">
-<label class="field">Kalendář<select name="remote">{{range .Remotes}}<option value="{{.Ref}}&#10;{{.Name}}">{{.Name}}{{if .ReadOnly}} (jen ke čtení){{end}}</option>{{end}}</select></label>
-<label class="field">Kdo ho v Hubu uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+{{if .Remotes}}<h2>Kalendáře v účtu</h2>
+<form method="post" action="/calendar/connections/{{.Account.ID}}/choose">
+{{range .Remotes}}<fieldset class="card"><legend>{{.Name}}</legend>
+{{if .Bound}}<p>Připojený jako <a href="/calendar/calendars/{{.Bound.CalendarID}}">{{.Bound.Calendar}}</a>{{if .Bound.Write}}, čtení i zápis{{else}}, jen čtení{{end}}.</p>
+{{else}}<label class="check"><input type="checkbox" name="pick" value="{{.Ref}}"> Připojit</label>
+<label class="field">Kdo ho v Hubu uvidí<select name="space {{.Ref}}">{{range $.Data.V.Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Čí je<select name="person {{.Ref}}"><option value="">společný</option>{{range $.Data.V.People}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Co smí Hub<select name="mode {{.Ref}}">{{if not .ReadOnly}}<option value="write">číst i zapisovat</option>{{end}}<option value="read">jen číst</option></select></label>
+{{if .ReadOnly}}<p class="hint">Do tohoto kalendáře tento účet zapisovat nesmí.</p>{{end}}{{end}}
+</fieldset>{{end}}
+{{if .Free}}<details class="card"><summary>Více</summary>
 <label class="field">Dní zpět<input type="number" name="past" value="30" min="0" max="3650" required></label>
 <label class="field">Dní dopředu<input type="number" name="future" value="365" min="1" max="3650" required></label>
-<p class="hint">Začíná se jen čtením. Zápis povolíte zvlášť.</p>
-<button>Začít číst</button>
+</details>
+<p class="hint">Se zápisem bude Hub na druhé straně měnit a mazat události. Potvrdíte ho svým přihlášením do Hubu.</p>
+<button>Připojit zaškrtnuté</button>{{end}}
 </form>{{end}}
 {{if eq .Account.Provider "caldav"}}<details class="card"><summary>Změnit heslo</summary>
 <form method="post" action="/calendar/connections/{{.Account.ID}}/password">

@@ -3,10 +3,11 @@
 <p class="lead">{{.Event.When}}{{if eq .Event.Status "cancelled"}} <span class="meta tone-bad">zrušeno</span>{{end}}</p>
 {{if .Event.Repeats}}<p>Opakování: {{.Event.Repeats}}</p>{{end}}
 {{if .Event.Place}}<p>Místo: {{.Event.Place}}</p>{{end}}
-{{if .Event.People}}<p>Pro: {{range $i, $p := .Event.People}}{{if $i}}, {{end}}{{$p}}{{end}}</p>{{end}}
+{{with .Event.Concerns}}<p>Pro: {{range $i, $p := .}}{{if $i}}, {{end}}{{$p}}{{end}}</p>{{end}}
 {{if .Event.Pickup}}<p>Vyzvedává: {{.Event.Pickup}}</p>{{end}}
 {{if .Event.Note}}<p class="pre">{{.Event.Note}}</p>{{end}}
 <p class="meta">Kalendář {{.Event.Calendar}}, vidí: {{.Event.Visibility}}</p>
+{{with .Event.Outgoing}}<p class="notice">{{.Note}}</p>{{end}}
 {{if .Event.Locked}}<p class="notice">Tato událost přišla z kalendáře, do kterého Hub nezapisuje. Změňte ji tam.</p>{{end}}
 {{if .TaskTitle}}<p>Čas je zablokovaný na úkol „{{.TaskTitle}}“{{if .TaskDue}} (termín {{.TaskDue}}){{end}}.</p>{{end}}
 {{if .Event.Reminder.Warning}}<p class="notice">{{.Event.Reminder.Warning}}</p>{{end}}

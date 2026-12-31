@@ -18,8 +18,6 @@ var noRecord = map[string]string{
 	"notify_device_verify": "own phone",
 	"notify_device_remove": "own phone",
 	"doc_number":           "reads one value; it changes only the audit",
-	"energy_config_set":    "the one configuration of the Hub, returned with its version",
-	"energy_remind":        "returns todo_id, version and visibility of the task",
 }
 
 // names are the JSON fields of a struct, also the embedded ones.

@@ -1,9 +1,10 @@
 {{define "content"}}{{with .Data.V}}
-<p class="notice">Synchronizace CalDAV (iCloud, Nextcloud), Google Kalendáře i odběr ICS jsou ověřené jen proti simulátorům, ne proti skutečným službám. Začněte čtením a zápis povolte, až uvidíte, že se čte správně.</p>
+<p class="notice">Synchronizace CalDAV (iCloud, Nextcloud), Google Kalendáře i odběr ICS jsou ověřené jen proti simulátorům, ne proti skutečným službám. Zkuste je nejdřív na kalendáři, o který nemůžete přijít.</p>
 {{if .Conflicts}}<p class="error"><a href="/calendar/conflicts">Sporné události: {{.Conflicts}}</a></p>{{end}}
 {{range .Bindings}}<section class="card">
 <h2>{{.Calendar}}</h2>
 <p class="meta">{{.Account}} · {{index $.Data.V.Labels .Provider}} · {{.RemoteName}} · {{.PastDays}} dní zpět, {{.FutureDays}} dopředu</p>
+{{if .Visibility}}<p class="meta">Vidí: {{.Visibility}} · {{if .Person}}{{.Person}}{{else}}společný{{end}}{{if .Default}} · výchozí{{end}} · <a href="/calendar/calendars/{{.CalendarID}}">změnit</a></p>{{end}}
 <p>Směr: {{.Direction}}. Poslední úspěch: {{.Last}}.</p>
 {{if .LastChange}}<p class="meta">Poslední běh: {{.LastChange}}</p>{{end}}
 {{if .LastError}}<p class="error">{{.LastError}}</p>{{end}}
@@ -16,25 +17,27 @@
 {{template "signin" $.Data.V}}{{template "password" $.Data.V}}<button>Povolit zápis</button></form></details>{{end}}
 <details><summary>Přestat synchronizovat</summary><form method="post" action="/calendar/bindings/{{.ID}}/remove"><p>Události v Hubu zůstanou.</p><button class="danger">Odpojit kalendář</button></form></details>
 </section>{{end}}
-{{if .Accounts}}<section class="card"><h2>Účty</h2><ul class="plainlist lines">{{range .Accounts}}<li><div><a href="/calendar/connections/{{.ID}}">{{.Name}}</a> <span class="meta">{{index $.Data.V.Labels .Provider}}</span></div></li>{{end}}</ul></section>{{end}}
-<details class="card"><summary>Připojit iCloud nebo Nextcloud (CalDAV)</summary>
-<form method="post" action="/calendar/connections">{{requestKey}}
-<input type="hidden" name="provider" value="caldav">
-<label class="field">Adresa serveru<input name="url" type="url" required placeholder="https://caldav.icloud.com" autocomplete="off"></label>
-<label class="field">Jméno<input name="user" required autocomplete="off" autocapitalize="none"></label>
-<label class="field">Heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
-<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>
-{{template "signin" .}}{{template "password" .}}
-<button>Připojit</button>
-</form></details>
+{{if .Accounts}}<section class="card"><h2>Účty</h2><p class="hint">Další kalendáře z účtu přidáte na jeho stránce.</p><ul class="plainlist lines">{{range .Accounts}}<li><div><a href="/calendar/connections/{{.ID}}">{{.Name}}</a> <span class="meta">{{index $.Data.V.Labels .Provider}}{{if .Of}} · {{.Of}}{{end}}</span></div></li>{{end}}</ul></section>{{end}}
 <details class="card"><summary>Připojit Google Kalendář</summary>
 <form method="post" action="/calendar/connections">{{requestKey}}
 <input type="hidden" name="provider" value="google">
-<p class="hint">V Google Cloud Console založte OAuth klienta typu „Webová aplikace“, zapněte Calendar API a vložte jeho údaje.</p>
-<label class="field">Client ID<input name="client_id" required autocomplete="off"></label>
-<label class="field">Client secret<input name="client_secret" type="password" required autocomplete="off"></label>
+{{if .Client}}<p>Stačí se přihlásit svým účtem Google.</p>{{end}}
+{{if or .Owner (not .Client)}}<p class="hint">V Google Cloud Console založte OAuth klienta typu „Webová aplikace“, zapněte Calendar API a vložte jeho údaje. Ostatní dospělí se pak už jen přihlásí.</p>
+{{if .Client}}<p class="hint">Údaje klienta už Hub má. Vyplňte je, jen když je chcete pro tento účet jiné.</p>{{end}}
+<label class="field">Client ID<input name="client_id"{{if not .Client}} required{{end}} autocomplete="off"></label>
+<label class="field">Client secret<input name="client_secret" type="password"{{if not .Client}} required{{end}} autocomplete="off"></label>{{end}}
 {{template "signin" .}}{{template "password" .}}
 <button>Pokračovat</button>
+</form></details>
+<details class="card"><summary>Připojit Apple (iCloud) nebo Nextcloud</summary>
+<form method="post" action="/calendar/connections">{{requestKey}}
+<input type="hidden" name="provider" value="caldav">
+<label class="field">Adresa serveru<input name="url" type="url" required value="https://caldav.icloud.com" autocomplete="off"></label>
+<label class="field">Přihlašovací jméno (u iCloudu e-mail účtu Apple)<input name="user" required autocomplete="off" autocapitalize="none"></label>
+<label class="field">Heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
+{{if .Owner}}<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>{{end}}
+{{template "signin" .}}{{template "password" .}}
+<button>Připojit</button>
 </form></details>
 <details class="card"><summary>Odebírat kalendář z adresy (ICS, jen čtení)</summary>
 <form method="post" action="/calendar/connections">{{requestKey}}
@@ -42,7 +45,7 @@
 <p class="hint">Tajnou adresu kalendáře Hub uloží šifrovaně. Odvoláte ji u služby, která ji vydala, nebo tady odebráním účtu.</p>
 <label class="field">Adresa (https nebo webcal)<input name="url" type="password" required autocomplete="off"></label>
 <label class="field">Název<input name="name" maxlength="100"></label>
-<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>
+{{if .Owner}}<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>{{end}}
 {{template "signin" .}}{{template "password" .}}
 <button>Připojit</button>
 </form></details>

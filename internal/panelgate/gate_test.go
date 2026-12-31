@@ -67,7 +67,7 @@ func TestOnlyTheListedPathsReachTheHub(t *testing.T) {
 	g := newGate(t, h.URL)
 	allowed := [][2]string{
 		{"GET", "/v1/me"}, {"GET", "/v1/panel/summary"}, {"GET", "/v1/events?from=2027-01-01&days=3"},
-		{"GET", "/v1/energy/recommendation?appliances=mycka"}, {"POST", "/v1/todos"},
+		{"POST", "/v1/todos"},
 		{"POST", "/v1/todos/" + id + "/complete"}, {"POST", "/v1/list-items"}, {"POST", "/v1/list-items/check"},
 		{"POST", "/v1/list-items/uncheck"}, {"POST", "/v1/notices/act"},
 	}
@@ -184,7 +184,7 @@ func TestLogHoldsNoTokenQueryBodyOrPath(t *testing.T) {
 	defer slog.SetDefault(old)
 	h := newHub(t)
 	g := newGate(t, h.URL)
-	ask(g, "GET", "/v1/energy/recommendation?appliances=tajne", nil)
+	ask(g, "GET", "/v1/events?from=tajne", nil)
 	ask(g, "POST", "/v1/todos", strings.NewReader("tajne"))
 	ask(g, "GET", "/tajne/secret-token", nil)
 	ask(g, "POST", "/v1/todos/"+id+"/complete", nil)

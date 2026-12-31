@@ -12,7 +12,6 @@ import (
 
 	"familyhub/internal/digest"
 	"familyhub/internal/domain"
-	"familyhub/internal/energy"
 	"familyhub/internal/famtest"
 	"familyhub/internal/home"
 	"familyhub/internal/kids"
@@ -131,29 +130,6 @@ func TestHomeValuesAndTheirAudience(t *testing.T) {
 		if strings.Contains(m.Body, "Zahrada") {
 			t.Error("sent without home_read:", m.Body)
 		}
-	}
-}
-
-// D9: the same for the energy outlook.
-func TestEnergyValuesAndTheirAudience(t *testing.T) {
-	w := famtest.New(t, catalog)
-	house(t, w)
-	p := phone(w)
-	famtest.Do[energy.Stored](w, "adam", "energy_config_set", args{"config": args{"phases": 3, "roles": args{"price_buy": args{"alias": "buy"}}}})
-	famtest.Do[digest.Saved](w, "adam", "digest_settings_set", args{"enabled": true, "time": "19:00", "channel": "phone", "sections": []string{"energy"}})
-	w.SetClock("2026-12-30 19:00")
-	if got := part(get(w, "adam", ""), "energy"); len(got) != 1 {
-		t.Fatal(got)
-	}
-	famtest.Do[digest.Saved](w, "adam", "digest_settings_set", args{"time": "19:30"})
-	w.SetClock("2026-12-30 19:30")
-	tick(w)
-	if sent := p.take(); len(sent) != 1 || strings.Contains(sent[0].Body, "Kč") {
-		t.Errorf("a price only for the home left for the phone: %+v", sent)
-	}
-	allow(w, "adam", "digest_get", "energy_status")
-	if got := part(get(w, "adam", ""), "energy"); got != nil {
-		t.Error("told without home_read:", got)
 	}
 }
 
@@ -311,25 +287,6 @@ func TestChildrensDuties(t *testing.T) {
 	}
 }
 
-// D15: a shared device hears the start times it may ask for anyway.
-func TestSharedDeviceEnergy(t *testing.T) {
-	w := famtest.New(t, catalog)
-	house(t, w)
-	famtest.Do[energy.Stored](w, "adam", "energy_config_set", args{"config": args{"phases": 3, "roles": args{"price_buy": args{"alias": "buy"}}}})
-	famtest.Do[energy.Record](w, "adam", "energy_appliance_create", args{"name": "pračka", "profile": []args{{"minutes": 60, "kw": 2}}})
-	for _, who := range []string{"panel", "hlas"} {
-		w.Publish(who, domain.ModDigest)
-		if got := part(get(w, who, ""), "energy"); got != nil {
-			t.Error(who, "before publishing:", got)
-		}
-		w.Publish(who, domain.ModEnergy)
-		got := part(get(w, who, ""), "energy")
-		if len(got) != 1 || !strings.Contains(got[0], "pračka nejlépe od 23:00") || strings.Contains(got[0], "Kč") {
-			t.Error(who, got)
-		}
-	}
-}
-
 // D15: only the sources of the chosen sections are asked.
 func TestOnlyChosenSourcesMakeItIncomplete(t *testing.T) {
 	w := famtest.New(t, catalog)
@@ -442,25 +399,6 @@ func TestQuietChoreDoesNotHideAnOlderOne(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// G6: a gap in a series the voice may not read is not told to a phone either.
-func TestGapOfAHiddenSeriesStaysInTheHub(t *testing.T) {
-	w := famtest.New(t, catalog)
-	house(t, w)
-	p := phone(w)
-	famtest.Do[energy.Stored](w, "adam", "energy_config_set", args{"config": args{"phases": 3,
-		"roles": args{"price_buy": args{"alias": "buyvoice"}, "price_sell": args{"alias": "sell"}}}})
-	famtest.Do[digest.Saved](w, "adam", "digest_settings_set", args{"enabled": true, "time": "19:00", "channel": "phone", "sections": []string{"energy"}})
-	w.SetClock("2026-12-30 19:00")
-	if d := get(w, "adam", ""); !d.Incomplete {
-		t.Fatalf("the sell series has a gap: %+v", d)
-	}
-	tick(w)
-	sent := p.take()
-	if len(sent) != 1 || sent[0].Title != "Family AI Hub" || strings.Contains(sent[0].Body, "energie") {
-		t.Errorf("messages: %+v", sent)
 	}
 }
 

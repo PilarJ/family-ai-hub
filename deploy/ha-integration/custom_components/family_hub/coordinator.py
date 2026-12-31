@@ -13,47 +13,31 @@ from homeassistant.util import dt as dt_util
 
 from . import mapping
 from .api import AuthError, CertificateError, HubClient, HubError
-from .const import DOMAIN, ENERGY_SECONDS, EVENT_DAYS, OPT_APPLIANCES, SCAN_SECONDS
+from .const import DOMAIN, EVENT_DAYS, SCAN_SECONDS
 from .errors import from_hub, translated
 
 _LOGGER = logging.getLogger(__name__)
 
 
 class HubCoordinator(DataUpdateCoordinator):
-    """data: {"summary", "events": list|None, "energy": dict|None}."""
+    """data: {"summary", "events": list|None}."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: HubClient) -> None:
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=timedelta(seconds=SCAN_SECONDS))
         self.entry = entry
         self.client = client
         self.last_sync = None
-        self._energy = None
-        self._energy_at = None
-        self._energy_for = None
         self._failing: set[str] = set()  # parts already warned about
 
-    def _fetch(self, now):
+    def _fetch(self):
         # Only the overview, the login and the certificate take everything
         # down. A part asked for on its own fails on its own.
         summary = self.client.summary()
-        events = energy = None
+        events = None
         if summary.get("calendar"):
             events = self._part("events", lambda: [
                 mapping.event(e) for e in self.client.events(summary["today"], EVENT_DAYS)])
-        appliances = [a.strip() for a in self.entry.options.get(OPT_APPLIANCES, "").split(",") if a.strip()]
-        if summary.get("energy") and appliances:
-            stale = self._energy_at is None or now - self._energy_at >= timedelta(seconds=ENERGY_SECONDS)
-            if stale or self._energy_for != appliances:
-                self._energy = self._part("energy", lambda: self._advice(appliances))
-                self._energy_at, self._energy_for = now, appliances
-            energy = self._energy
-        return {"summary": summary, "events": events, "energy": energy}
-
-    def _advice(self, appliances) -> dict:
-        advice = self.client.recommendation(appliances)
-        if advice.get("available"):
-            mapping.moment(advice["start"])  # the sensor must be able to read it
-        return advice
+        return {"summary": summary, "events": events}
 
     def _part(self, name, read):
         """What an optional part answered, or None: it alone is unavailable."""
@@ -77,7 +61,7 @@ class HubCoordinator(DataUpdateCoordinator):
     async def _async_update_data(self):
         now = dt_util.utcnow()
         try:
-            data = await self.hass.async_add_executor_job(self._fetch, now)
+            data = await self.hass.async_add_executor_job(self._fetch)
         except (AuthError, CertificateError) as err:
             raise from_hub(err, ConfigEntryAuthFailed) from err
         except (HubError, KeyError, TypeError, ValueError) as err:

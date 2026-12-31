@@ -41,9 +41,8 @@ type Summary struct {
 	Tasks       *Tasks    `json:"tasks"`
 	Shopping    *Shopping `json:"shopping"`
 	Service     *Service  `json:"service"`
-	// Calendar and Energy say that their own operations may be asked.
+	// Calendar says that its own operations may be asked.
 	Calendar      bool `json:"calendar"`
-	Energy        bool `json:"energy"`
 	Payments30d   *int `json:"payments_30d"`
 	MemoriesToday *int `json:"memories_today"`
 }
@@ -152,7 +151,6 @@ func summary(ctx context.Context, c *ops.Call, _ struct{}) (Summary, error) {
 		}
 	}
 	out.Calendar = shown(domain.ModCalendar, "event_list")
-	out.Energy = shown(domain.ModEnergy, "energy_recommendation")
 	if shown(domain.ModSubs, "sub_calendar") {
 		k, err := subs.Payments(ctx, c, subs.CalendarIn{From: today.String(), To: today.AddDays(soonDays - 1).String()})
 		if err != nil {

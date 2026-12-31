@@ -14,7 +14,6 @@ const (
 	ModAssets    = "assets"
 	ModInventory = "inventory"
 	ModDocs      = "docs"
-	ModEnergy    = "energy"
 	ModPets      = "pets"
 	ModKids      = "kids"
 	ModSubs      = "subs"
@@ -36,7 +35,6 @@ var Modules = []ModuleInfo{
 	{ModAssets, i18n.T("Garáž a servis"), i18n.T("Auta, kola, kotel a spotřebiče, servisní deník a plány údržby."), false},
 	{ModInventory, i18n.T("Inventář"), i18n.T("Kde co leží, půjčené věci a jejich vrácení."), false},
 	{ModDocs, i18n.T("Doklady a záruky"), i18n.T("Smlouvy, pojistky, faktury, konce platnosti a reklamace."), false},
-	{ModEnergy, i18n.T("Energetický asistent"), i18n.T("Kdy se vyplatí prát, sušit a nabíjet. Jen radí."), false},
 	{ModPets, i18n.T("Zvířata"), i18n.T("Krmení, venčení, veterinář a zásoby."), false},
 	{ModKids, i18n.T("Dětské povinnosti"), i18n.T("Obrázkové úkoly, schválení rodičem a odměny."), false},
 	{ModSubs, i18n.T("Předplatná"), i18n.T("Kalendář plateb, ceny, výpovědní lhůty a zkušební období."), false},

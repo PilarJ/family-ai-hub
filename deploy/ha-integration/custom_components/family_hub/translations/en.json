@@ -57,19 +57,6 @@
       "reconfigure_successful": "Connection changed."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Optional parts",
-        "data": {
-          "appliances": "Appliances for the recommended start"
-        },
-        "data_description": {
-          "appliances": "Names in the Hub separated by commas; empty = no sensor."
-        }
-      }
-    }
-  },
   "entity": {
     "todo": {
       "family": {
@@ -108,9 +95,6 @@
       },
       "memories": {
         "name": "Memories today"
-      },
-      "energy_start": {
-        "name": "Recommended start"
       },
       "last_sync": {
         "name": "Last synchronisation"

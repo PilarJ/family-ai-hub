@@ -6,6 +6,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant
+from homeassistant.helpers import entity_registry
 
 from .api import HubClient, HubError
 from .const import ACTION_EVENT, ACTION_PREFIX, CONF_FINGERPRINT, CONF_TOKEN, CONF_URL, DOMAIN
@@ -17,6 +18,7 @@ PLATFORMS = ["binary_sensor", "calendar", "sensor", "todo"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    _drop_removed_entities(hass, entry)
     client = HubClient(entry.data[CONF_URL], entry.data[CONF_TOKEN], entry.data.get(CONF_FINGERPRINT))
     coordinator = HubCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
@@ -37,6 +39,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(hass.bus.async_listen(ACTION_EVENT, forward))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
+
+
+def _drop_removed_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """What an earlier version added and nothing provides any more."""
+    registry = entity_registry.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_energy_start")
+    if entity_id:
+        registry.async_remove(entity_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

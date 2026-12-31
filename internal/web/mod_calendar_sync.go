@@ -1,40 +1,44 @@
 package web
 
-// Connections to other calendars, for the owner.
+// Connections to other calendars: every grown-up has their own, the owner of the
+// installation manages all. Whose an account is, is asked by calsync.
 
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
 	"familyhub/internal/calendar/calsync"
+	"familyhub/internal/core"
 	"familyhub/internal/domain"
 	"familyhub/internal/i18n"
+	"familyhub/internal/ops"
 )
 
 func (u *UI) connectionRoutes(on func(string, handler)) {
-	owner := func(pattern string, h handler) {
+	adult := func(pattern string, h handler) {
 		on(pattern, func(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
-			if u.need(w, r, id, isOwner(id)) {
+			if u.need(w, r, id, calsync.MayConnect(id)) {
 				h(w, r, id)
 			}
 		})
 	}
-	owner("GET /calendar/connections", u.connectionsPage)
-	owner("POST /calendar/connections", u.connectionAdd)
-	owner("GET /calendar/connections/{id}", u.accountPage)
-	owner("POST /calendar/connections/{id}/choose", u.accountChoose)
-	owner("POST /calendar/connections/{id}/google", u.googleStart)
-	owner("POST /calendar/connections/{id}/password", u.accountPassword)
-	owner("POST /calendar/connections/{id}/remove", u.accountRemove)
-	owner("GET /calendar/google", u.googleReturn)
-	owner("POST /calendar/google", u.googleFinish)
-	owner("POST /calendar/bindings/{id}/write", u.bindingWrite)
-	owner("POST /calendar/bindings/{id}/sync", u.bindingSync)
-	owner("POST /calendar/bindings/{id}/remove", u.bindingRemove)
-	owner("GET /calendar/conflicts", u.conflictsPage)
-	owner("POST /calendar/conflicts/{id}", u.conflictResolve)
+	adult("GET /calendar/connections", u.connectionsPage)
+	adult("POST /calendar/connections", u.connectionAdd)
+	adult("GET /calendar/connections/{id}", u.accountPage)
+	adult("POST /calendar/connections/{id}/choose", u.accountChoose)
+	adult("POST /calendar/connections/{id}/google", u.googleStart)
+	adult("POST /calendar/connections/{id}/password", u.accountPassword)
+	adult("POST /calendar/connections/{id}/remove", u.accountRemove)
+	adult("GET /calendar/google", u.googleReturn)
+	adult("POST /calendar/google", u.googleFinish)
+	adult("POST /calendar/bindings/{id}/write", u.bindingWrite)
+	adult("POST /calendar/bindings/{id}/sync", u.bindingSync)
+	adult("POST /calendar/bindings/{id}/remove", u.bindingRemove)
+	adult("GET /calendar/conflicts", u.conflictsPage)
+	adult("POST /calendar/conflicts/{id}", u.conflictResolve)
 }
 
 func (u *UI) sync() calsync.Service { return calsync.Service{Runner: u.cfg.Modules} }
@@ -52,6 +56,8 @@ type calendarLinksView struct {
 	Bindings  []bindingRow
 	Labels    map[string]string
 	Conflicts int
+	Owner     bool // of the installation: may reach a server in the home network
+	Client    bool // signing in to Google needs no client of one's own
 }
 
 func (u *UI) connectionsPage(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
@@ -60,7 +66,12 @@ func (u *UI) connectionsPage(w http.ResponseWriter, r *http.Request, id *domain.
 		u.fail(w, r, id, err)
 		return
 	}
-	v := calendarLinksView{signIn: u.signInState(r, id, "/calendar/connections", ""), Accounts: accounts, Labels: providerLabels}
+	client, err := u.sync().HasGoogleClient(r.Context(), id)
+	if err != nil {
+		client = false // unreadable is as good as none: it can be entered again
+	}
+	v := calendarLinksView{signIn: u.signInState(r, id, "/calendar/connections", ""), Accounts: accounts, Labels: providerLabels,
+		Owner: isOwner(id), Client: client}
 	_, loc := u.familyNow()
 	for _, b := range bindings {
 		row := bindingRow{Binding: b, Last: i18n.T("zatím nikdy"), Direction: i18n.T("jen čtení do Hubu")}
@@ -101,10 +112,19 @@ func (u *UI) connectionAdd(w http.ResponseWriter, r *http.Request, id *domain.Id
 type accountView struct {
 	Account  calsync.Account
 	Label    string
-	Remotes  []calsync.Remote
+	Remotes  []remoteRow
+	Free     bool // something is left to be chosen
 	Spaces   []spaceOption
+	People   []option
 	Problem  string
 	Callback string
+	Owner    bool
+}
+
+// remoteRow is one offered calendar; Bound is the connection it already has.
+type remoteRow struct {
+	calsync.Remote
+	Bound *calsync.Binding
 }
 
 func (u *UI) googleCallback() string {
@@ -117,21 +137,88 @@ func (u *UI) accountPage(w http.ResponseWriter, r *http.Request, id *domain.Iden
 		u.fail(w, r, id, err)
 		return
 	}
-	v := accountView{Account: account, Label: providerLabels[account.Provider], Remotes: remotes, Callback: u.googleCallback(),
+	v := accountView{Account: account, Label: providerLabels[account.Provider], Callback: u.googleCallback(), Owner: isOwner(id),
 		Spaces: spaces(id, func(a domain.Access) bool { return a.CanWrite() })}
 	if err != nil {
 		v.Problem = domain.AsError(err).Message
 	}
+	_, bindings, err := u.sync().Status(r.Context(), id)
+	if err != nil {
+		u.fail(w, r, id, err)
+		return
+	}
+	for _, x := range remotes {
+		row := remoteRow{Remote: x}
+		for i, b := range bindings {
+			if b.AccountID == account.ID && b.Ref == x.Ref {
+				row.Bound = &bindings[i]
+			}
+		}
+		v.Free = v.Free || row.Bound == nil
+		v.Remotes = append(v.Remotes, row)
+	}
+	if v.People, err = u.calendarPeople(r, id, ""); err != nil {
+		u.fail(w, r, id, err)
+		return
+	}
 	u.render(w, r, id, http.StatusOK, "calendar_account", account.Name, domain.ModCalendar, v)
 }
 
+// calendarPeople are those a calendar of the space may belong to; without a
+// space, of any space the person writes to.
+func (u *UI) calendarPeople(r *http.Request, id *domain.Identity, spaceID string) ([]option, error) {
+	var out []option
+	err := u.cfg.Modules.Within(r.Context(), id, "calendar_list", "", ops.Read, func(c *ops.Call) error {
+		for _, a := range c.ID.Access {
+			if spaceID != "" && a.Space.ID != spaceID || spaceID == "" && !a.CanWrite() {
+				continue
+			}
+			people, err := core.Readers(r.Context(), c, a.Space.ID)
+			if err != nil {
+				return err
+			}
+			for _, p := range people {
+				if o := (option{p.Name, p.Display}); !slices.Contains(out, o) {
+					out = append(out, o)
+				}
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// accountChoose connects the ticked calendars at once. What the account offers
+// and where it may write is asked again: the form only says which.
 func (u *UI) accountChoose(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
-	ref, name, _ := strings.Cut(r.PostFormValue("remote"), "\n")
+	_ = r.ParseForm()
+	page := "/calendar/connections/" + url.PathEscape(r.PathValue("id"))
+	account, remotes, err := u.sync().Remotes(r.Context(), id, r.PathValue("id"))
+	if err != nil {
+		u.fail(w, r, id, err)
+		return
+	}
+	var list []calsync.Choice
+	write := false
+	for _, x := range remotes {
+		if !slices.Contains(r.PostForm["pick"], x.Ref) {
+			continue
+		}
+		choice := calsync.Choice{Remote: x, Space: r.PostFormValue("space " + x.Ref), Person: r.PostFormValue("person " + x.Ref),
+			Write: r.PostFormValue("mode "+x.Ref) == "write"}
+		write = write || choice.Write
+		list = append(list, choice)
+	}
+	if len(list) == 0 || len(list) != len(r.PostForm["pick"]) {
+		u.fail(w, r, id, domain.ErrInvalid.WithMessage(i18n.T("Zaškrtněte aspoň jeden kalendář z nabídky. Když se nabídka mezitím změnila, otevřete stránku účtu znovu.")))
+		return
+	}
+	if write && !u.stepUp(w, r, id, page) {
+		return
+	}
 	past, _ := strconv.Atoi(r.PostFormValue("past"))
 	future, _ := strconv.Atoi(r.PostFormValue("future"))
-	err := u.sync().Choose(r.Context(), id, r.PathValue("id"), calsync.Remote{Ref: ref, Name: strings.TrimSpace(name)},
-		r.PostFormValue("space"), past, future)
-	u.done(w, r, id, "/calendar/connections", err)
+	u.done(w, r, id, "/calendar/connections", u.sync().ChooseAll(r.Context(), id, account.ID, list, past, future))
 }
 
 // accountPassword stores a new password; the page it leads to tries it.
@@ -191,7 +278,11 @@ func (u *UI) bindingWrite(w http.ResponseWriter, r *http.Request, id *domain.Ide
 
 // bindingSync reports the outcome on the status page, also a failure.
 func (u *UI) bindingSync(w http.ResponseWriter, r *http.Request, id *domain.Identity) {
-	_ = u.sync().Sync(r.Context(), r.PathValue("id"))
+	err := u.sync().SyncNow(r.Context(), id, r.PathValue("id"))
+	if err != nil && (domain.AsError(err).Code == domain.ErrNotFound.Code || domain.AsError(err).Code == domain.ErrForbidden.Code) {
+		u.fail(w, r, id, err)
+		return
+	}
 	redirect(w, r, "/calendar/connections")
 }
 

@@ -1,7 +1,11 @@
 {{define "content"}}{{with .Data.V}}
 <p class="actions">{{if .CanAdd}}<a class="button" href="/events/new">Nová událost</a> {{end}}
 {{if .Month}}<a href="{{.Week}}">Týden</a>{{else}}<a href="{{.MonthLink}}">Měsíc</a>{{end}}
-<a href="/calendar/calendars/">Kalendáře</a>{{if .Owner}} <a href="/calendar/connections">Připojení</a>{{end}}</p>
+<a href="/calendar/calendars/">Kalendáře</a>{{if .MayConnect}} <a href="/calendar/connections">Připojení</a>{{end}}</p>
+{{if and .MayConnect (not .Connected)}}<section class="notice">
+<p>Hub ukazuje a mění váš kalendář Google nebo Apple (iCloud). Zatím tu žádný připojený není.</p>
+<p><a class="button" href="/calendar/connections">Připojit Google nebo Apple</a></p>
+</section>{{end}}
 <h2>{{.Title}}</h2>
 <p class="actions"><a href="{{.Prev}}" rel="prev">Předchozí</a> <a href="{{.Next}}" rel="next">Další</a></p>
 {{if .Partial}}<p class="notice">Výpis není úplný: záznamů je příliš mnoho (zkuste kratší období), nebo u něčeho chybí údaje.</p>{{end}}

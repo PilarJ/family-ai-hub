@@ -9,10 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"familyhub/internal/domain"
-	"familyhub/internal/energy"
 	"familyhub/internal/famtest"
 	"familyhub/internal/httpapi"
 	"familyhub/internal/identity"
@@ -302,70 +300,5 @@ func TestTwoCarsFromChat(t *testing.T) {
 		if got := strings.Contains(h.page("bara", "/assets/"+cars[name]), "výměna stěračů"); got != want {
 			t.Errorf("%s shows the work: %v", name, got)
 		}
-	}
-}
-
-// meters is the home as the energy advice reads it.
-type meters map[string]domain.HomeState
-
-func (m meters) Read(_ context.Context, _ *domain.Identity, alias string) (domain.HomeState, error) {
-	s, ok := m[alias]
-	if !ok {
-		return s, domain.ErrNotFound
-	}
-	return s, nil
-}
-
-func (m meters) Aliases(context.Context, *domain.Identity) (all []domain.HomeState, err error) {
-	for _, s := range m {
-		all = append(all, s)
-	}
-	return all, nil
-}
-
-// Advice of the energy part writes nothing; the time the person confirms
-// becomes one reminder, read and finished in a chat and on a page.
-func TestEnergyAdviceConfirmed(t *testing.T) {
-	h := newHousehold(t)
-	now := h.Clock()
-	var prices []map[string]any
-	for i, v := range []float64{5, 4, 1, 2, 3} {
-		prices = append(prices, map[string]any{"start": now.Add(time.Duration(i) * time.Hour).Format(time.RFC3339), "value": v})
-	}
-	series, err := json.Marshal(prices)
-	h.Must(err)
-	h.Runner.Env.Home = meters{
-		"load": {Alias: "load", Label: "Spotřeba", Value: "500", Unit: "W", MeasuredAt: now},
-		"buy":  {Alias: "buy", Label: "Cena", Value: "5", Unit: "CZK/kWh", MeasuredAt: now, Series: series},
-	}
-	famtest.Do[any](h.World, "adam", "energy_config_set", famtest.Args{"config": famtest.Args{"phases": 1, "breaker_a": 25,
-		"roles": famtest.Args{"load_power": famtest.Args{"alias": "load"}, "price_buy": famtest.Args{"alias": "buy"}}}})
-	famtest.Do[any](h.World, "adam", "energy_appliance_create", famtest.Args{"name": "pračka", "phase": "L1", "profile": []famtest.Args{{"minutes": 60, "kw": 2}}})
-
-	tasks := func() (n int) {
-		h.Must(h.Pool.QueryRow(t.Context(), `SELECT count(*) FROM todos`).Scan(&n))
-		return n
-	}
-	ask := famtest.Args{"appliances": []string{"pračka"}, "deadline": "23:30"}
-	advice := say[energy.Advice](h, "energy_plan", ask)
-	if !advice.Possible || !advice.Best.Start.Equal(now.Add(2*time.Hour)) || tasks() != 0 {
-		t.Fatalf("advice %+v, %d tasks", advice, tasks())
-	}
-	made := say[energy.Reminder](h, "energy_remind", famtest.Args{"appliances": []string{"pračka"}, "start": advice.Best.Start.Format(time.RFC3339)})
-	if !made.Window.Start.Equal(advice.Best.Start) || tasks() != 1 {
-		t.Fatalf("reminder %+v, %d tasks", made, tasks())
-	}
-
-	h.SetClock("2026-12-30 21:00")
-	for range 2 {
-		h.Must((&notify.Worker{Runner: h.Runner}).Tick(t.Context()))
-	}
-	if in := say[notify.Inbox](h, "notice_list", nil); len(in.Items) != 1 || in.Items[0].RecordID != made.TodoID {
-		t.Fatalf("inbox: %+v", in.Items)
-	}
-	has(t, h.page("adam", "/notices"), "pračk")
-	h.pages.status(h.pages.post("adam", "/todos/"+made.TodoID+"/complete"), http.StatusSeeOther)
-	if got := say[todo.Saved](h, "todo_get", famtest.Args{"id": made.TodoID}); got.Status != todo.Done {
-		t.Errorf("after the page: %+v", got)
 	}
 }

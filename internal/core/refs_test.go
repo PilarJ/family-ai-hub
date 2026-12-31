@@ -57,7 +57,7 @@ func TestEveryReferenceOfTheCatalogIsCleaned(t *testing.T) {
 	w := famtest.New(t, modules.Catalog)
 	// The structured columns somebody has looked at. Add one here only after
 	// checking that no text of people in it could be taken for a reference.
-	looked := []string{"energy_appliances.profile", "events.rule", "maintenance_plans.rule", "maintenance_plans.state",
+	looked := []string{"events.rule", "maintenance_plans.rule", "maintenance_plans.state",
 		"recipes.ingredients", "service_logs.plan_before", "subs.history", "subs.pauses", "subs.period", "subs.prices",
 		"todo_series.after_done", "todo_series.rule", "todo_series.template"}
 	written := []string{"service_logs.done_by"} // a name as people say it

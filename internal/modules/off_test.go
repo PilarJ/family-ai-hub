@@ -11,7 +11,6 @@ import (
 	"familyhub/internal/assets"
 	"familyhub/internal/calendar"
 	"familyhub/internal/docs"
-	"familyhub/internal/energy"
 	"familyhub/internal/famtest"
 	"familyhub/internal/inventory"
 	"familyhub/internal/kids"
@@ -110,7 +109,6 @@ func TestModuleSwitchedOffAndOnAgain(t *testing.T) {
 		{"maintenance plan and task", "assets", "todo", 72, maintenance},
 		{"pet care and task", "pets", "todo", 72, petCare},
 		{"chore of a child and task", "kids", "todo", 72, chores},
-		{"energy reservation and task", "energy", "todo", 30, reservation},
 		{"warranty and task", "docs", "todo", 72, warranty},
 		{"meal plan and shopping list", "meals", "lists", 30, shopping},
 		{"subscription term", "subs", "", 20 * 24, subscription},
@@ -290,49 +288,6 @@ func chores(w *famtest.World) scene {
 			if !changed && (named("Zuby") == 0 || named("Pokoj") != 1) {
 				w.T.Errorf("chores lost: %q", open(w))
 			}
-		},
-	}
-}
-
-func reservation(w *famtest.World) scene {
-	w.SetClock("2026-12-30 16:00")
-	famtest.Do[energy.Stored](w, "adam", "energy_config_set", args{"config": args{"phases": 3, "eur_czk": 25, "roles": args{}}})
-	appliance := func(name string) energy.Record {
-		return famtest.Do[energy.Record](w, "adam", "energy_appliance_create",
-			args{"name": name, "profile": []args{{"minutes": 60, "kw": 1}}})
-	}
-	washer := appliance("pračka")
-	appliance("sušička")
-	reserve := func(name, at string) string {
-		return famtest.Do[energy.Reminder](w, "adam", "energy_remind",
-			args{"appliances": []string{name}, "start": "2027-01-01T" + at + ":00+01:00", "deadline": "2027-01-01T23:00"}).TodoID
-	}
-	w.SetClock("2026-12-31 16:00")
-	kept, finished := reserve("pračka", "20:00"), reserve("sušička", "21:00")
-	famtest.Do[todo.Todo](w, "adam", "todo_complete", args{"id": finished})
-	says := func(id string) string { return famtest.Do[todo.Todo](w, "adam", "todo_get", args{"id": id}).Text() }
-	runs := func() []string {
-		return texts(w, `SELECT todo_id::text||' '||to_char(starts_at AT TIME ZONE 'Europe/Prague','HH24:MI')||' '||released
-			FROM energy_runs ORDER BY 1`)
-	}
-	before := runs()
-	return scene{
-		change: func() {
-			famtest.Do[energy.Record](w, "adam", "energy_appliance_update",
-				args{"id": washer.ID, "name": "pračka", "profile": []args{{"minutes": 90, "kw": 2}}})
-		},
-		acted: func() {
-			task := famtest.Do[todo.Todo](w, "adam", "todo_get", args{"id": kept})
-			famtest.Do[todo.Todo](w, "adam", "todo_update", args{"id": kept, "version": task.Version, "due": "2027-01-01T22:00"})
-			before = []string{}
-		},
-		check: func(changed, acted bool) {
-			if acted {
-				holds(w, says(kept), "22:00")
-				return
-			}
-			is(w.T, "reserved runs", runs(), before...)
-			holds(w, says(kept), "20:00")
 		},
 	}
 }

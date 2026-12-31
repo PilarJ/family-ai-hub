@@ -15,7 +15,6 @@ import (
 	"familyhub/internal/core"
 	"familyhub/internal/digest"
 	"familyhub/internal/domain"
-	"familyhub/internal/energy"
 	"familyhub/internal/famtest"
 	"familyhub/internal/kids"
 	"familyhub/internal/notify"
@@ -25,7 +24,7 @@ import (
 )
 
 var catalog = ops.NewCatalog(core.Ops(), agenda.Ops(), notify.Ops(), todo.Ops(), calendar.Ops(),
-	assets.Ops(), subs.Ops(), kids.Ops(), energy.Ops(), digest.Ops())
+	assets.Ops(), subs.Ops(), kids.Ops(), digest.Ops())
 
 type args = famtest.Args
 

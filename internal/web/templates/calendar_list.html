@@ -1,12 +1,19 @@
 {{define "content"}}{{with .Data.V}}
-{{if .Items}}<ul class="plainlist lines card">{{range .Items}}<li><div><a href="/calendar/calendars/{{.ID}}">{{.Title}}</a> <span class="meta">{{.Visibility}}{{if .ReadOnly}} · jen ke čtení{{end}}{{if .Archived}} · schovaný{{end}}</span></div></li>{{end}}</ul>
+{{if and .MayConnect (not .Connected)}}<section class="card">
+<h2>Připojit svůj kalendář</h2>
+<p>Kalendáře Google a Apple (iCloud) zůstanou, kde jsou. Hub je čte a zapisuje do nich, může jich být víc: společné i jednotlivých lidí.</p>
+<p><a class="button" href="/calendar/connections">Připojit Google nebo Apple</a></p>
+</section>{{end}}
+{{if .Items}}<ul class="plainlist lines card">{{range .Items}}<li><div><a href="/calendar/calendars/{{.ID}}">{{.Title}}</a> <span class="meta">{{.Visibility}}{{if .Person}} · {{.Person}}{{end}}{{if .Connected}} · propojený{{end}}{{if .Default}} · výchozí{{end}}{{if .ReadOnly}} · jen ke čtení{{end}}{{if .Archived}} · schovaný{{end}}</span></div></li>{{end}}</ul>
 {{else}}<p class="empty">Zatím žádný kalendář. První vznikne s první událostí.</p>{{end}}
-{{if .CanAdd}}<form class="card" method="post" action="/calendar/calendars/">{{requestKey}}
-<h2>Nový kalendář</h2>
+{{if .CanAdd}}<details class="card"><summary>Kalendář jen v Hubu</summary>
+<form method="post" action="/calendar/calendars/">{{requestKey}}
+<p class="hint">V telefonu ho neuvidíte. Hodí se, jen když Google ani Apple nepoužíváte.</p>
 <label class="field">Název<input name="name" maxlength="300" required></label>
 <label class="field">Kdo ho uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
 <label class="check"><input type="checkbox" name="quiet" value="1"> Citlivý</label>
 <button>Založit</button>
-</form>{{end}}
+</form></details>{{end}}
+{{if and .MayConnect .Connected}}<p><a href="/calendar/connections">Připojit další kalendář</a></p>{{end}}
 <p><a href="/calendar">Zpět do kalendáře</a></p>
 {{end}}{{end}}

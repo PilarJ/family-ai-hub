@@ -40,7 +40,6 @@ var routes = []route{
 	{method: "GET", path: "/v1/me"},
 	{method: "GET", path: "/v1/panel/summary"},
 	{method: "GET", path: "/v1/events", query: true},
-	{method: "GET", path: "/v1/energy/recommendation", query: true},
 	{method: "POST", path: "/v1/todos"},
 	{method: "POST", path: "/v1/todos/{id}/complete"},
 	{method: "POST", path: "/v1/list-items"},

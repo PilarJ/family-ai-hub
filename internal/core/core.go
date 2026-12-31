@@ -242,13 +242,17 @@ func load(ctx context.Context, c *ops.Call, kind, objectID, lock string) (o Obje
 	return o, nil
 }
 
-// see asks the rule of the kind itself, after Visible.
+// see asks the rule of the kind itself, after Visible. A record of a kind the
+// program no longer has, left over by a removed module, is shown to nobody.
 func see(ctx context.Context, c *ops.Call, kind, objectID string) error {
-	rule := kinds[kind].See
-	if rule == nil {
+	k, known := kinds[kind]
+	if !known {
+		return domain.ErrNotFound
+	}
+	if k.See == nil {
 		return nil
 	}
-	ok, err := rule(ctx, c, objectID)
+	ok, err := k.See(ctx, c, objectID)
 	if err == nil && !ok {
 		err = domain.ErrNotFound
 	}

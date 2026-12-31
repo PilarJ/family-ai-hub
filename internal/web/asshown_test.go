@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"familyhub/internal/energy"
 	"familyhub/internal/famtest"
 	"familyhub/internal/subs"
 )
@@ -187,42 +186,5 @@ func TestSubscriptionFormKeepsAnOwnerItCannotOffer(t *testing.T) {
 	w.Must(w.Pool.QueryRow(t.Context(), `SELECT owner_id::text FROM subs WHERE object_id=$1`, s.ID).Scan(&owner))
 	if owner != w.IDs["bara"].Principal.ID {
 		t.Error("the owner changed by saving")
-	}
-}
-
-// Z84, the same for the forms of energy: an entity that cannot be read now and
-// a number written long stay as they are when the form is only saved.
-func TestEnergyFormsSavedAsShownChangeNothing(t *testing.T) {
-	a, w := moduleApp(t)
-	roles := map[string]any{}
-	for i, role := range energy.Roles {
-		m := map[string]any{"alias": "gone_" + role.Key, "unit": "kW", "invert": i%2 == 0}
-		if role.Series {
-			m["key"] = "hodnota"
-		}
-		roles[role.Key] = m
-	}
-	cfg := map[string]any{"roles": roles, "phases": 3}
-	for i, name := range []string{"pv_peak_kw", "battery_usable_kwh", "battery_reserve_pct", "battery_discharge_kw", "breaker_a",
-		"voltage_v", "max_import_kw", "eur_czk", "distribution_czk_kwh", "fees_czk_kwh", "vat_pct", "sell_fee_czk_kwh",
-		"fixed_buy_czk_kwh", "fixed_sell_czk_kwh"} {
-		cfg[name] = []float64{9.875, 14, 20, 0, 25, 230, 17.3, 25.125, 2.0625, 0, 21, 0.3, 0, -0.5}[i]
-	}
-	famtest.Do[energy.Stored](w, "adam", "energy_config_set", map[string]any{"config": cfg})
-	item := famtest.Do[energy.Record](w, "adam", "energy_appliance_create", map[string]any{"name": "pračka", "phase": "3f",
-		"min_run_minutes": 90, "profile": []map[string]any{{"minutes": 15, "kw": 2.125}, {"minutes": 45, "kw": 0.01}}})
-	row := func() (out string) {
-		t.Helper()
-		w.Must(w.Pool.QueryRow(t.Context(), `SELECT concat_ws(' ', (SELECT value FROM energy_config),
-			(SELECT to_jsonb(e) FROM energy_appliances e), (SELECT concat(title, archived_at) FROM objects WHERE kind='appliance'))`).Scan(&out))
-		return out
-	}
-	before := row()
-	for _, page := range []string{"/energy/config", "/energy/appliances/" + item.ID} {
-		body := a.status(a.get("adam", page), http.StatusOK)
-		a.status(a.post("adam", page, asShown(t, body, page, nil)...), http.StatusSeeOther)
-		if after := row(); after != before {
-			t.Fatalf("%s\n%s\nthen %s", page, before, after)
-		}
 	}
 }

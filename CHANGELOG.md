@@ -1,5 +1,34 @@
 # Changes
 
+## 1.5.0
+
+**New**
+
+- **Your Google and Apple calendars are the family calendar.** A new event goes into a connected calendar, not into one
+  only in the Hub. When the Hub may not write to any connected calendar of the space, it refuses the event and says
+  which one to allow.
+- **Several at once.** After signing in you tick all the calendars you want and set who sees them, whose they are and
+  whether the Hub may write.
+- **Common and personal calendars.** A calendar can belong to a person; its events then count as theirs in lists,
+  overlaps and the morning summary. Each space can have a default calendar.
+- **Every adult connects their own account** and manages only that one. For Google the client entered by the owner is
+  enough.
+- **Changes are sent within seconds**, and Google and CalDAV calendars are read every 5 minutes instead of 15. An event
+  says when it is waiting to be sent or when sending failed.
+
+**Changed**
+
+- A space with a connected calendar that is only read used to get a calendar of its own in the Hub with the first
+  event. Now the event is refused until you allow writing or choose another calendar.
+
+**Removed**
+
+- The energy module was removed, energy belongs in Home Assistant. Its stored data stays in the database unused.
+
+Synchronization is still verified only against simulators, see
+[docs/calendar-setup.md](docs/calendar-setup.md). The upgrade from 1.4.0 changes the database (migration 0023) and has
+no special steps.
+
 ## 1.4.0
 
 **New**

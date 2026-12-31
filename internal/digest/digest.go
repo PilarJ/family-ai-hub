@@ -15,7 +15,6 @@ import (
 	"familyhub/internal/assets"
 	"familyhub/internal/core"
 	"familyhub/internal/domain"
-	"familyhub/internal/energy"
 	"familyhub/internal/home"
 	"familyhub/internal/i18n"
 	"familyhub/internal/kids"
@@ -43,7 +42,6 @@ var Sections = []struct{ Key, Name string }{
 	{"overdue", i18n.T("Resty")},
 	{"service", i18n.T("Servis a platnosti")},
 	{"payments", i18n.T("Předplatná")},
-	{"energy", i18n.T("Energie")},
 	{"weather", i18n.T("Počasí")},
 }
 
@@ -348,37 +346,6 @@ func build(ctx context.Context, c *ops.Call, r request) (Digest, error) {
 	}
 	add("payments", lines("payments", payments))
 
-	// The house, only with the rights to read it: a person by the overview and
-	// home_read, a shared device by the start times it may ask for anyway. A
-	// person asking for the whole family has it only in their own digest.
-	if wants("energy") && (!family || shared) {
-		var line string
-		var aliases []string
-		var partial bool
-		err := c.Nested(ctx, func(c *ops.Call) (err error) {
-			switch {
-			case shared && c.May(ctx, "energy_recommendation") && c.May(ctx, "energy_appliance_list"):
-				line, partial, err = energy.SharedOutlook(ctx, c)
-			case !shared && c.May(ctx, "energy_status") && c.ID.CanUseTool(domain.ToolHomeRead):
-				line, aliases, partial, err = energy.Outlook(ctx, c)
-			}
-			return err
-		})
-		switch {
-		case err != nil && ctx.Err() != nil:
-			return d, err
-		case err != nil:
-			fail(i18n.T("energie"))
-		default:
-			if line != "" {
-				add("energy", []string{strings.TrimSuffix(strings.TrimPrefix(line, i18n.T("Energie: ")), ".")})
-				d.public = d.public && sayable(ctx, c, aliases...)
-			}
-			if partial {
-				fail(i18n.T("energie"))
-			}
-		}
-	}
 	if wants("weather") && r.weather != "" && !family && c.ID.CanUseTool(domain.ToolHomeRead) {
 		line, err := weather(ctx, c, r.weather)
 		if err != nil {

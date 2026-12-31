@@ -9,7 +9,7 @@ your data stays with you; the company part is optional and fully separate. MIT l
 ([how it is chosen](docs/operations.md#language)). This documentation is in English and quotes the English
 labels.
 
-**Version 1.4.0 has not been approved by an independent review**, and parts of the Hub have never been tried
+**Version 1.5.0 has not been approved by an independent review**, and parts of the Hub have never been tried
 with real services or devices; see [Limits](#limits-what-has-not-been-verified-yet).
 
 ## What it is
@@ -218,7 +218,7 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 Expect mainly this:
 
-- 1.4.0 has not been approved by an independent review. The fixes for the last round of findings were not
+- 1.5.0 has not been approved by an independent review. The fixes for the last round of findings were not
   reviewed again, and on the final revision only the tests of the last changed packages ran: not the full
   test suite, not an update dry run, not the acceptance run from a package,
 - very little has been tried outside the development environment, at most installation and sign-in,

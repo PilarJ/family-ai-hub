@@ -134,7 +134,6 @@ func TestFormSentTwiceWritesOnce(t *testing.T) {
 	twice(t, a, w, "adam", doc+"/replace", "title", "Nový průkaz", "valid_to", "2030-01-01")
 
 	twice(t, a, w, "adam", "/calendar/calendars/", "name", "Kroužky", "space", "family")
-	twice(t, a, w, "adam", "/energy/appliances", "name", "Pračka", "profile", "90x2", "phase", "")
 
 	thing := twice(t, a, w, "adam", "/inventory", "name", "Klíče", "type", "thing", "space", "family")
 	box := twice(t, a, w, "adam", "/inventory", "name", "Box", "type", "box", "space", "family")

@@ -26,5 +26,4 @@ async def async_get_config_entry_diagnostics(hass, entry) -> dict:
         "last_sync": coordinator.last_sync.isoformat() if coordinator.last_sync else None,
         "parts": parts,
         "events": None if events is None else len(events),
-        "energy": (data.get("energy") or {}).get("data"),
     }

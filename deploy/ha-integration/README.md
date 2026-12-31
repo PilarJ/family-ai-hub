@@ -35,7 +35,7 @@ Manual installation: copy the folder `custom_components/family_hub` into `config
 | `sensor.hub_servis_do_30_dnu`, `sensor.hub_platnosti_do_30_dnu` | what is coming up |
 | `binary_sensor.hub_online`, `sensor.hub_posledni_sync` | connection to the Hub |
 
-The integration sees only what the owner publishes for the dashboard in the Hub, never private or sensitive records. Changes from the Hub show within 30 seconds. When the Hub does not respond, the entities are unavailable. When only the event calendar or the energy recommendation fails, only that is unavailable; tasks, shopping and numbers keep working.
+The integration sees only what the owner publishes for the dashboard in the Hub, never private or sensitive records. Changes from the Hub show within 30 seconds. When the Hub does not respond, the entities are unavailable. When only the event calendar fails, only that is unavailable; tasks, shopping and numbers keep working.
 
 Ready-made dashboards are in the `lovelace` folder, an example morning summary is in `automations`.
 

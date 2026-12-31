@@ -195,9 +195,6 @@ class HubClient:
             return list(found.values())
         raise IncompleteError("There are so many events in this period that the calendar cannot be read whole.", key="too_many_events")
 
-    def recommendation(self, appliances: list[str]) -> dict:
-        return self.request("GET", "/v1/energy/recommendation?" + urlencode({"appliances": ",".join(appliances)}))
-
     def write(self, path: str, body: dict, attempts: int = 2):
         """A repeated attempt carries the same request_id, so it happens once."""
         body = {**body, "request_id": uuid.uuid4().hex}

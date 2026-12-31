@@ -1056,7 +1056,7 @@
     },
     "/v1/calendars": {
       "get": {
-        "description": "Calendars I can see, with IDs for event_create.",
+        "description": "Calendars I can see, with IDs for event_create. There are often several: common ones and those of single people (person). connected = kept in step with Google, iCloud (caldav) or a subscription (ics), a change is sent there at once; read_only = it cannot be written to; default = new events of the space go here. Before writing “to Eva's” or “to the school” calendar, pick it here.",
         "operationId": "calendar_list",
         "responses": {
           "200": {
@@ -1141,7 +1141,7 @@
     },
     "/v1/calendars/{id}": {
       "patch": {
-        "description": "Name, description, sensitivity or hiding of a calendar.",
+        "description": "Name, description, sensitivity or hiding of a calendar, whose it is and whether it is the default.",
         "operationId": "calendar_update",
         "parameters": [
           {
@@ -1166,6 +1166,10 @@
                     "description": "Hide from the choices when writing.",
                     "type": "boolean"
                   },
+                  "default": {
+                    "description": "Default for new events of its space; the current default stops being one.",
+                    "type": "boolean"
+                  },
                   "name": {
                     "description": "New name.",
                     "maxLength": 300,
@@ -1174,6 +1178,11 @@
                   "note": {
                     "description": "Description.",
                     "maxLength": 1000,
+                    "type": "string"
+                  },
+                  "person": {
+                    "description": "Whose calendar it is: the name of a person who can see it (me = mine), empty = common.",
+                    "maxLength": 100,
                     "type": "string"
                   },
                   "quiet": {
@@ -1221,7 +1230,7 @@
     },
     "/v1/digest": {
       "get": {
-        "description": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, energy, weather. If it is incomplete, say what failed and do not claim there is nothing.",
+        "description": "A short overview of today: “what is on today”. Events, tasks, overdue items, servicing, payments, weather. If it is incomplete, say what failed and do not claim there is nothing.",
         "operationId": "digest_get",
         "parameters": [
           {
@@ -1325,7 +1334,6 @@
                         "overdue",
                         "service",
                         "payments",
-                        "energy",
                         "weather"
                       ],
                       "type": "string"
@@ -1868,664 +1876,6 @@
         ]
       }
     },
-    "/v1/energy/appliances": {
-      "get": {
-        "description": "Appliances that energy_plan knows, with their power draw.",
-        "operationId": "energy_appliance_list",
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Appliances",
-        "tags": [
-          "energy"
-        ]
-      },
-      "post": {
-        "description": "The owner adds an appliance. Do not invent the power draw and length, ask.",
-        "operationId": "energy_appliance_create",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "min_run_minutes": {
-                    "description": "Shortest run time; a shorter profile continues with the last power draw.",
-                    "maximum": 1440,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "name": {
-                    "description": "What the appliance is called at home: washing machine, dryer, water heater.",
-                    "maxLength": 100,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "phase": {
-                    "description": "Phase it runs on; 3f = three-phase. If not given, it is assumed it may be on any.",
-                    "enum": [
-                      "L1",
-                      "L2",
-                      "L3",
-                      "3f"
-                    ],
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "profile": {
-                    "description": "Power draw by segments in the order it runs.",
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "kw": {
-                          "description": "Average power draw in the segment in kW.",
-                          "maximum": 50,
-                          "minimum": 0.01,
-                          "type": "number"
-                        },
-                        "minutes": {
-                          "description": "Segment length in minutes.",
-                          "maximum": 1440,
-                          "minimum": 1,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "minutes",
-                        "kw"
-                      ],
-                      "type": "object"
-                    },
-                    "maxItems": 48,
-                    "type": "array"
-                  },
-                  "request_id": {
-                    "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-                    "maxLength": 200,
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "name",
-                  "profile"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add appliance",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/appliances/{id}": {
-      "patch": {
-        "description": "The owner changes or retires an appliance. The whole description is sent.",
-        "operationId": "energy_appliance_update",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "Appliance ID.",
-              "maxLength": 500,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "archived": {
-                    "description": "true = the appliance is no longer at home.",
-                    "type": "boolean"
-                  },
-                  "min_run_minutes": {
-                    "description": "Shortest run time in minutes.",
-                    "maximum": 1440,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "name": {
-                    "description": "Name.",
-                    "maxLength": 100,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "phase": {
-                    "description": "Phase it runs on.",
-                    "enum": [
-                      "L1",
-                      "L2",
-                      "L3",
-                      "3f"
-                    ],
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "profile": {
-                    "description": "The whole power draw by segments.",
-                    "items": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "kw": {
-                          "description": "Average power draw in the segment in kW.",
-                          "maximum": 50,
-                          "minimum": 0.01,
-                          "type": "number"
-                        },
-                        "minutes": {
-                          "description": "Segment length in minutes.",
-                          "maximum": 1440,
-                          "minimum": 1,
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "minutes",
-                        "kw"
-                      ],
-                      "type": "object"
-                    },
-                    "maxItems": 48,
-                    "type": "array"
-                  },
-                  "request_id": {
-                    "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-                    "maxLength": 200,
-                    "type": "string"
-                  },
-                  "version": {
-                    "description": "The version you saw.",
-                    "minimum": 1,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "name",
-                  "profile"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Edit appliance",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/config": {
-      "get": {
-        "description": "Confirmed entities, limits and tariffs. Only for the Hub owner.",
-        "operationId": "energy_config_get",
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Energy settings",
-        "tags": [
-          "energy"
-        ]
-      },
-      "put": {
-        "description": "The owner confirms entities, limits and tariffs. Only in the web administration.",
-        "operationId": "energy_config_set",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "config": {
-                    "additionalProperties": false,
-                    "description": "The whole settings; whatever is not in it stops applying.",
-                    "properties": {
-                      "battery_discharge_kw": {
-                        "description": "Maximum battery discharge power in kW.",
-                        "maximum": 200,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "battery_reserve_pct": {
-                        "description": "Battery reserve in %, below which nothing is counted.",
-                        "maximum": 100,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "battery_usable_kwh": {
-                        "description": "Usable battery capacity in kWh.",
-                        "maximum": 1000,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "breaker_a": {
-                        "description": "Circuit breaker per phase in A.",
-                        "maximum": 200,
-                        "minimum": 1,
-                        "type": "number"
-                      },
-                      "distribution_czk_kwh": {
-                        "description": "Variable distribution charge in CZK/kWh without VAT.",
-                        "maximum": 100,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "eur_czk": {
-                        "description": "Exchange rate: how many CZK for 1 EUR, for prices in EUR.",
-                        "maximum": 200,
-                        "minimum": 1,
-                        "type": "number"
-                      },
-                      "fees_czk_kwh": {
-                        "description": "Other charges per kWh without VAT.",
-                        "maximum": 100,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "fixed_buy_czk_kwh": {
-                        "description": "Fixed electricity price in CZK/kWh without VAT, when spot prices are not used.",
-                        "maximum": 1000,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "fixed_sell_czk_kwh": {
-                        "description": "Fixed export price in CZK/kWh, when spot prices are not used.",
-                        "maximum": 1000,
-                        "type": "number"
-                      },
-                      "max_import_kw": {
-                        "description": "Maximum total grid import in kW.",
-                        "maximum": 500,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "phases": {
-                        "description": "Number of supply phases, 1 or 3.",
-                        "maximum": 3,
-                        "minimum": 1,
-                        "type": "integer"
-                      },
-                      "pv_peak_kw": {
-                        "description": "Installed solar capacity in kWp.",
-                        "maximum": 1000,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "roles": {
-                        "additionalProperties": {
-                          "additionalProperties": false,
-                          "properties": {
-                            "alias": {
-                              "description": "Alias of an approved Home Assistant entity.",
-                              "maxLength": 64,
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "invert": {
-                              "description": "Invert the sign.",
-                              "type": "boolean"
-                            },
-                            "key": {
-                              "description": "Name of the value in the list items, only if it is not value, price, pv_estimate or watts.",
-                              "maxLength": 64,
-                              "type": "string"
-                            },
-                            "unit": {
-                              "description": "Unit of the values, only if the entity does not give it or it differs in the list.",
-                              "maxLength": 16,
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "alias"
-                          ],
-                          "type": "object"
-                        },
-                        "description": "Assignment: pv_power, load_power, battery_soc, grid_power, load_l1, load_l2, load_l3, pv_forecast, price_buy, price_sell.",
-                        "type": "object"
-                      },
-                      "sell_fee_czk_kwh": {
-                        "description": "Deduction from the export price in CZK/kWh.",
-                        "maximum": 100,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "vat_pct": {
-                        "description": "VAT in %.",
-                        "maximum": 50,
-                        "minimum": 0,
-                        "type": "number"
-                      },
-                      "voltage_v": {
-                        "description": "Phase voltage in V, 230 if not given.",
-                        "maximum": 260,
-                        "minimum": 100,
-                        "type": "number"
-                      }
-                    },
-                    "type": "object"
-                  },
-                  "request_id": {
-                    "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-                    "maxLength": 200,
-                    "type": "string"
-                  },
-                  "version": {
-                    "description": "The version you saw; 0 = not set up yet.",
-                    "minimum": 0,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "config"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Save energy settings",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/plan": {
-      "get": {
-        "description": "For “when should I wash and then dry today by 8 pm?”: appliances in order and a due time. Records nothing and switches nothing on; a reminder is created only by energy_remind, when the person asks for it.",
-        "operationId": "energy_plan",
-        "parameters": [
-          {
-            "explode": false,
-            "in": "query",
-            "name": "appliances",
-            "required": true,
-            "schema": {
-              "description": "Appliance names in the order they should run: [\"washing machine\",\"dryer\"].",
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 6,
-              "type": "array"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "deadline",
-            "required": false,
-            "schema": {
-              "description": "When everything must be finished, local time: HH:MM means today, otherwise YYYY-MM-DDTHH:MM. If not given, within 24 hours.",
-              "maxLength": 20,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "gap_minutes",
-            "required": false,
-            "schema": {
-              "description": "Shortest pause between appliances in minutes.",
-              "maximum": 720,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "When to run appliances",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/recommendation": {
-      "get": {
-        "description": "Only the recommended start, data availability and calculation time, for Home Assistant and the panel. For explanation and prices use energy_plan.",
-        "operationId": "energy_recommendation",
-        "parameters": [
-          {
-            "explode": false,
-            "in": "query",
-            "name": "appliances",
-            "required": true,
-            "schema": {
-              "description": "Appliance names in the order they should run: [\"washing machine\",\"dryer\"].",
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 6,
-              "type": "array"
-            },
-            "style": "form"
-          },
-          {
-            "in": "query",
-            "name": "deadline",
-            "required": false,
-            "schema": {
-              "description": "When everything must be finished, local time: HH:MM means today, otherwise YYYY-MM-DDTHH:MM. If not given, within 24 hours.",
-              "maxLength": 20,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "gap_minutes",
-            "required": false,
-            "schema": {
-              "description": "Shortest pause between appliances in minutes.",
-              "maximum": 720,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Recommended start",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/reminders": {
-      "post": {
-        "description": "Creates a reminder for the recommended start. Use only when the person explicitly asks for it after the recommendation.",
-        "operationId": "energy_remind",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "appliances": {
-                    "description": "Same as in energy_plan.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "maxItems": 6,
-                    "type": "array"
-                  },
-                  "deadline": {
-                    "description": "Same as in energy_plan.",
-                    "maxLength": 20,
-                    "type": "string"
-                  },
-                  "gap_minutes": {
-                    "description": "Same as in energy_plan.",
-                    "maximum": 720,
-                    "minimum": 1,
-                    "type": "integer"
-                  },
-                  "request_id": {
-                    "description": "A unique request key. Send the same one when retrying, so the record is not created twice.",
-                    "maxLength": 200,
-                    "type": "string"
-                  },
-                  "space": {
-                    "description": "Who will see the reminder; if not given, only you.",
-                    "maxLength": 500,
-                    "type": "string"
-                  },
-                  "start": {
-                    "description": "Only the start of the first run; the others are filled in as cheaply as possible. Without starts and start the recommended window applies.",
-                    "maxLength": 40,
-                    "type": "string"
-                  },
-                  "starts": {
-                    "description": "Starts of all runs of the chosen window from energy_plan (runs[].start, RFC 3339), in the order of the appliances. They are saved exactly like that, or rejected.",
-                    "items": {
-                      "type": "string"
-                    },
-                    "maxItems": 6,
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "appliances"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remind me to start",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
-    "/v1/energy/status": {
-      "get": {
-        "description": "Production, consumption, battery, prices and forecast now, with what is missing. For “how much are we producing now”. A single value of the household is read by home_read.",
-        "operationId": "energy_status",
-        "responses": {
-          "200": {
-            "description": "The result as JSON."
-          },
-          "default": {
-            "description": "An error as in api/errors.md."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Energy status",
-        "tags": [
-          "energy"
-        ]
-      }
-    },
     "/v1/events": {
       "get": {
         "description": "Events in a period (each occurrence of a series separately). An event has a start and an end; a task (todo_list) has a completion. For “what is waiting for me today” use agenda_get.",
@@ -2613,7 +1963,7 @@
         ]
       },
       "post": {
-        "description": "An appointment, club, visit or occasion with a start and an end, also “block time for a task” (todo_id). DO NOT USE for something to be done (todo_create: a task has a done state, an event only a time), completed servicing (service_log_create) or work for AI (task_create). The reply also returns conflicts: overlaps for the same people; tell the user about them, the event was written.",
+        "description": "An appointment, club, visit or occasion with a start and an end, also “block time for a task” (todo_id). DO NOT USE for something to be done (todo_create: a task has a done state, an event only a time), completed servicing (service_log_create) or work for AI (task_create). The household often has several calendars: when the user names one, give calendar (ID from calendar_list), for a person's calendar calendar_of; otherwise space and people are enough. Say which calendar it went to. The reply also returns conflicts: overlaps for the same people; tell the user about them, the event was written.",
         "operationId": "event_create",
         "requestBody": {
           "content": {
@@ -2622,8 +1972,13 @@
                 "additionalProperties": false,
                 "properties": {
                   "calendar": {
-                    "description": "Calendar ID from calendar_list. Without it, the calendar of the space in space is used.",
+                    "description": "Calendar ID from calendar_list. Without it the default calendar of the space is used.",
                     "maxLength": 500,
+                    "type": "string"
+                  },
+                  "calendar_of": {
+                    "description": "Without calendar: into this person's calendar (“to Eva's calendar”; a name, me = mine). Refused when they have none, or several without a default.",
+                    "maxLength": 100,
                     "type": "string"
                   },
                   "end": {
@@ -2637,7 +1992,7 @@
                     "type": "string"
                   },
                   "people": {
-                    "description": "Who the event concerns (names of people with access to the space, me = myself).",
+                    "description": "Whom the event concerns (names of people with access to the space, me = I). A single person with their own connected calendar: without calendar it is written there.",
                     "items": {
                       "type": "string"
                     },

@@ -46,7 +46,7 @@ func TestNothingPublishedIsNotZero(t *testing.T) {
 	w := famtest.New(t, modules.Catalog)
 	task(w, "adam", "Vynést koš", "2026-12-30", "family")
 	s := read(w)
-	if s.Tasks != nil || s.Shopping != nil || s.Service != nil || s.Calendar || s.Energy || s.Payments30d != nil || s.MemoriesToday != nil {
+	if s.Tasks != nil || s.Shopping != nil || s.Service != nil || s.Calendar || s.Payments30d != nil || s.MemoriesToday != nil {
 		t.Fatalf("unpublished parts must be null: %s", text(t, s))
 	}
 	if s.Space != "family" || s.Today != "2026-12-30" || s.TimeZone != "Europe/Prague" {

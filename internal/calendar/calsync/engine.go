@@ -31,9 +31,18 @@ type Service struct{ Runner *ops.Runner }
 
 const (
 	leaseFor = 10 * time.Minute
-	every    = 15 * time.Minute
+	retry    = 30 * time.Minute // after a failure
 	fullAge  = 24 * time.Hour
 )
+
+// every is how often a calendar is read when nothing has changed in the Hub. A
+// subscription is downloaded whole each time.
+func every(provider string) time.Duration {
+	if provider == ICS {
+		return 15 * time.Minute
+	}
+	return 5 * time.Minute
+}
 
 // secret is what an account needs to sign in; it is stored sealed.
 type secret struct {
@@ -49,32 +58,77 @@ type secret struct {
 type Account struct {
 	ID, Provider, Name string
 	AllowPrivate       bool
-	Ready              bool // signed in
+	Ready              bool   // signed in
+	Of                 string // whose it is, when not the caller's own
 }
 
 // Binding is one chosen calendar.
 type Binding struct {
 	ID, AccountID, CalendarID, Calendar, Provider, Account, RemoteName string
+	Ref                                                                string // of the remote calendar
+	Visibility, Person                                                 string // who sees it in the Hub, whose it is
+	Default                                                            bool
 	Write                                                              bool
 	PastDays, FutureDays, Conflicts                                    int
 	LastSuccess                                                        *time.Time
 	LastChange, LastError                                              string
 }
 
-var errForbidden = domain.ErrForbidden.WithMessage(i18n.T("Připojení kalendářů spravuje vlastník Hubu."))
+var (
+	errForbidden = domain.ErrForbidden.WithMessage(i18n.T("Kalendáře si připojují jen dospělí členové domácnosti, každý svůj účet."))
+	errPrivate   = domain.ErrForbidden.WithMessage(i18n.T("Server v domácí síti může připojit jen vlastník Hubu."))
+)
 
-// owner is the gate of every change of connections: the owner in person, with
-// the calendar module on.
-func (s Service) owner(ctx context.Context, id *domain.Identity, action string, fn func(c *ops.Call) error) error {
-	if id == nil || !id.Principal.IsOwner || id.Principal.Profile != domain.ProfileAdult {
-		return errForbidden
-	}
-	return s.Runner.Within(ctx, id, "calendar_list", action, ops.Change, fn)
+// MayConnect tells who may connect an account: grown-up people, never a child,
+// a shared device or a service.
+func MayConnect(id *domain.Identity) bool {
+	return id != nil && id.Principal.Kind == "human" && id.Principal.Profile == domain.ProfileAdult
 }
 
-// removing is owner for a change that may delete events.
+// member is the gate of every change of connections: a grown-up in person, with
+// the calendar module on. Whose the account is, is asked by mine.
+func (s Service) member(ctx context.Context, id *domain.Identity, action string, fn func(c *ops.Call) error) error {
+	return s.gated(ctx, id, action, ops.Change, fn)
+}
+
+// removing is member for a change that may delete events.
 func (s Service) removing(ctx context.Context, id *domain.Identity, action string, fn func(c *ops.Call) error) error {
-	return s.Runner.Within(ctx, id, "calendar_list", action, ops.Narrow, fn)
+	return s.gated(ctx, id, action, ops.Narrow, fn)
+}
+
+func (s Service) gated(ctx context.Context, id *domain.Identity, action string, kind ops.Kind, fn func(c *ops.Call) error) error {
+	if !MayConnect(id) {
+		return errForbidden
+	}
+	return s.Runner.Within(ctx, id, "calendar_list", action, kind, func(c *ops.Call) error {
+		if !MayConnect(c.ID) { // as it is now
+			return errForbidden
+		}
+		return fn(c)
+	})
+}
+
+// mine refuses an account of somebody else as if it were not there; the owner of
+// the installation manages all of them.
+func mine(ctx context.Context, c *ops.Call, account string) error {
+	return owned(ctx, c, account, `SELECT owner_id::text FROM cal_accounts WHERE id=$1`)
+}
+
+// mineBound is mine for one chosen calendar.
+func mineBound(ctx context.Context, c *ops.Call, binding string) error {
+	return owned(ctx, c, binding, `SELECT a.owner_id::text FROM cal_bindings b JOIN cal_accounts a ON a.id=b.account_id WHERE b.id=$1`)
+}
+
+func owned(ctx context.Context, c *ops.Call, id, query string) error {
+	if !core.ValidID(id) {
+		return domain.ErrNotFound
+	}
+	var owner string
+	err := c.Tx.QueryRow(ctx, query, id).Scan(&owner)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && owner != c.ID.Principal.ID && !c.ID.Principal.IsOwner {
+		return domain.ErrNotFound
+	}
+	return err
 }
 
 func (s Service) seal(account string, v secret) ([]byte, error) {
@@ -88,7 +142,8 @@ func (s Service) seal(account string, v secret) ([]byte, error) {
 	return core.Seal(s.Runner.Env.FilesKey, raw, "cal_account/"+account)
 }
 
-// NewAccount is what the owner fills in.
+// NewAccount is what a person fills in. A Google account without a client of its
+// own uses the one the owner of the Hub has entered.
 type NewAccount struct {
 	Provider, Name, URL, User, Password, ClientID, ClientSecret string
 	AllowPrivate                                                bool
@@ -121,7 +176,7 @@ func (s Service) Connect(ctx context.Context, id *domain.Identity, in NewAccount
 		}
 	case Google:
 		sec.ClientID, sec.ClientSecret = strings.TrimSpace(in.ClientID), strings.TrimSpace(in.ClientSecret)
-		if sec.ClientID == "" || sec.ClientSecret == "" {
+		if (sec.ClientID == "") != (sec.ClientSecret == "") {
 			return "", invalid(i18n.T("Vyplňte Client ID a Client secret z Google Cloud Console."))
 		}
 		if name == "" {
@@ -132,7 +187,19 @@ func (s Service) Connect(ctx context.Context, id *domain.Identity, in NewAccount
 		return "", invalid(i18n.T("Neznámý druh připojení."))
 	}
 	var account string
-	err := s.owner(ctx, id, "calendar.account.add", func(c *ops.Call) error {
+	err := s.member(ctx, id, "calendar.account.add", func(c *ops.Call) error {
+		if in.AllowPrivate && !c.ID.Principal.IsOwner {
+			return errPrivate
+		}
+		if in.Provider == Google && sec.ClientID == "" {
+			var err error
+			if sec.ClientID, sec.ClientSecret, err = s.sharedClient(ctx, c); err != nil {
+				return err
+			}
+			if sec.ClientID == "" {
+				return errNoClient
+			}
+		}
 		// The same form sent again names the same account.
 		if err := c.Tx.QueryRow(ctx, `SELECT CASE WHEN $2='' THEN gen_random_uuid() ELSE md5('calsync.account.'||$1||'.'||$2)::uuid END::text`,
 			id.Principal.ID, in.RequestID).Scan(&account); err != nil {
@@ -148,6 +215,34 @@ func (s Service) Connect(ctx context.Context, id *domain.Identity, in NewAccount
 		return err
 	})
 	return account, err
+}
+
+var errNoClient = domain.ErrInvalid.WithMessage(i18n.T("Vyplňte Client ID a Client secret z Google Cloud Console."))
+
+// sharedClient is the OAuth client the owner of the installation entered last;
+// empty when there is none. It is never shown to anybody.
+func (s Service) sharedClient(ctx context.Context, c *ops.Call) (id, key string, err error) {
+	var account string
+	err = c.Tx.QueryRow(ctx, `SELECT a.id::text FROM cal_accounts a JOIN principals p ON p.id=a.owner_id
+		WHERE a.provider=$1 AND p.is_owner AND p.status='active' ORDER BY a.created_at DESC, a.id LIMIT 1`, Google).Scan(&account)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", nil
+	}
+	if err != nil {
+		return "", "", err
+	}
+	_, sec, _, err := s.open(ctx, c.Tx, account)
+	return sec.ClientID, sec.ClientSecret, err
+}
+
+// HasGoogleClient tells whether signing in to Google needs no client.
+func (s Service) HasGoogleClient(ctx context.Context, id *domain.Identity) (has bool, err error) {
+	err = s.member(ctx, id, "", func(c *ops.Call) error {
+		client, _, err := s.sharedClient(ctx, c)
+		has = client != ""
+		return err
+	})
+	return has, err
 }
 
 // The write lock of a binding: every request that changes something there is
@@ -198,7 +293,10 @@ func bindingsOf(ctx context.Context, c *ops.Call, account string) ([]string, err
 
 // Remove forgets an account. The events stay in the Hub and can be edited.
 func (s Service) Remove(ctx context.Context, id *domain.Identity, account string) error {
-	return s.owner(ctx, id, "calendar.account.remove", func(c *ops.Call) error {
+	return s.member(ctx, id, "calendar.account.remove", func(c *ops.Call) error {
+		if err := mine(ctx, c, account); err != nil {
+			return err
+		}
 		bindings, err := bindingsOf(ctx, c, account)
 		if err != nil {
 			return err
@@ -208,7 +306,7 @@ func (s Service) Remove(ctx context.Context, id *domain.Identity, account string
 				return err
 			}
 		}
-		if _, err := c.Tx.Exec(ctx, `UPDATE calendars SET read_only=false WHERE object_id IN
+		if _, err := c.Tx.Exec(ctx, `UPDATE calendars SET read_only=false, default_for=NULL WHERE object_id IN
 			(SELECT calendar_id FROM cal_bindings WHERE account_id=$1)`, account); err != nil {
 			return err
 		}
@@ -217,10 +315,21 @@ func (s Service) Remove(ctx context.Context, id *domain.Identity, account string
 	})
 }
 
+// openMine is open for the person the account belongs to.
+func (s Service) openMine(ctx context.Context, c *ops.Call, account string) (a Account, sec secret, err error) {
+	if err = mine(ctx, c, account); err != nil {
+		return a, sec, err
+	}
+	a, sec, _, err = s.open(ctx, c.Tx, account)
+	return a, sec, err
+}
+
 // open reads an account with its secret; it never leaves this package.
 func (s Service) open(ctx context.Context, tx pgx.Tx, account string) (a Account, sec secret, ownerID string, err error) {
 	var sealed []byte
-	err = tx.QueryRow(ctx, `SELECT id::text, provider, name, allow_private, secret, owner_id::text FROM cal_accounts WHERE id=$1`, account).
+	// A server in the home network stays a matter of the owner of the installation.
+	err = tx.QueryRow(ctx, `SELECT a.id::text, provider, a.name, allow_private AND p.is_owner, secret, owner_id::text
+		FROM cal_accounts a JOIN principals p ON p.id=a.owner_id WHERE a.id=$1`, account).
 		Scan(&a.ID, &a.Provider, &a.Name, &a.AllowPrivate, &sealed, &ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, sec, "", domain.ErrNotFound
@@ -266,8 +375,8 @@ func (s Service) SetPassword(ctx context.Context, id *domain.Identity, account, 
 	if password == "" {
 		return domain.ErrInvalid.WithMessage(i18n.T("Vyplňte nové heslo."))
 	}
-	return s.owner(ctx, id, "calendar.account.password", func(c *ops.Call) error {
-		a, sec, _, err := s.open(ctx, c.Tx, account)
+	return s.member(ctx, id, "calendar.account.password", func(c *ops.Call) error {
+		a, sec, err := s.openMine(ctx, c, account)
 		if err != nil {
 			return err
 		}
@@ -279,11 +388,11 @@ func (s Service) SetPassword(ctx context.Context, id *domain.Identity, account, 
 	})
 }
 
-// AuthURL is where the owner signs in to Google.
+// AuthURL is where the person signs in to Google.
 func (s Service) AuthURL(ctx context.Context, id *domain.Identity, account, redirect, state string) (string, error) {
 	var sec secret
-	err := s.owner(ctx, id, "", func(c *ops.Call) (err error) {
-		_, sec, _, err = s.open(ctx, c.Tx, account)
+	err := s.member(ctx, id, "", func(c *ops.Call) (err error) {
+		_, sec, err = s.openMine(ctx, c, account)
 		return err
 	})
 	if err != nil {
@@ -297,8 +406,8 @@ func (s Service) AuthURL(ctx context.Context, id *domain.Identity, account, redi
 func (s Service) SignIn(ctx context.Context, id *domain.Identity, account, code, redirect string) error {
 	var a Account
 	var sec secret
-	if err := s.owner(ctx, id, "", func(c *ops.Call) (err error) {
-		a, sec, _, err = s.open(ctx, c.Tx, account)
+	if err := s.member(ctx, id, "", func(c *ops.Call) (err error) {
+		a, sec, err = s.openMine(ctx, c, account)
 		return err
 	}); err != nil {
 		return err
@@ -314,7 +423,10 @@ func (s Service) SignIn(ctx context.Context, id *domain.Identity, account, code,
 		return domain.ErrUnavailable.WithMessage(i18n.T("Google nevydal trvalý přístup. Zkuste přihlášení znovu."))
 	}
 	sec.Refresh = refresh
-	return s.owner(ctx, id, "calendar.account.signin", func(c *ops.Call) error {
+	return s.member(ctx, id, "calendar.account.signin", func(c *ops.Call) error {
+		if err := mine(ctx, c, a.ID); err != nil { // the sign-in took a while
+			return err
+		}
 		return s.replaceSecret(ctx, c, a.ID, sec)
 	})
 }
@@ -324,8 +436,8 @@ func (s Service) SignIn(ctx context.Context, id *domain.Identity, account, code,
 func (s Service) Remotes(ctx context.Context, id *domain.Identity, account string) (Account, []Remote, error) {
 	var a Account
 	var sec secret
-	if err := s.owner(ctx, id, "", func(c *ops.Call) (err error) {
-		a, sec, _, err = s.open(ctx, c.Tx, account)
+	if err := s.member(ctx, id, "", func(c *ops.Call) (err error) {
+		a, sec, err = s.openMine(ctx, c, account)
 		return err
 	}); err != nil {
 		return a, nil, err
@@ -344,35 +456,82 @@ func (s Service) Remotes(ctx context.Context, id *domain.Identity, account strin
 	return a, list, nil
 }
 
-// Choose starts reading one remote calendar into a new calendar of the Hub.
-func (s Service) Choose(ctx context.Context, id *domain.Identity, account string, remote Remote, space string, past, future int) error {
+// Choice is what a person says about one offered calendar.
+type Choice struct {
+	Remote Remote
+	Space  string // who will see it
+	Person string // whose it is; empty = common
+	Write  bool
+}
+
+// ChooseAll connects several calendars of an account, all or none. Where writing
+// is allowed from the start, the first run still reads before it writes. The
+// Remotes are those the account has just offered, not what a form says.
+func (s Service) ChooseAll(ctx context.Context, id *domain.Identity, account string, list []Choice, past, future int) error {
 	if past < 0 || past > 3650 || future < 1 || future > 3650 {
 		return domain.ErrInvalid.WithMessage(i18n.T("Rozsah je nejvýš deset let zpět a dopředu."))
 	}
-	return s.owner(ctx, id, "calendar.binding.add", func(c *ops.Call) error {
-		var have bool
-		if err := c.Tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cal_bindings WHERE account_id=$1 AND remote_ref=$2)`, account, remote.Ref).Scan(&have); err != nil {
+	return s.member(ctx, id, "calendar.binding.add", func(c *ops.Call) error {
+		if err := mine(ctx, c, account); err != nil {
 			return err
 		}
-		if have {
-			return domain.ErrStateConflict.WithMessage(i18n.T("Tento kalendář už je připojený."))
+		var made []calendar.Calendar
+		for _, x := range list {
+			cal, err := s.choose(ctx, c, account, x, past, future)
+			if err != nil {
+				return err
+			}
+			made = append(made, cal)
 		}
-		cal, err := calendar.NewCalendar(ctx, c, remote.Name, space, "", false)
-		if err != nil {
-			return err
+		// New events go to the first common one, unless their space has a
+		// connected default already.
+		for i, cal := range made {
+			if list[i].Write && list[i].Person == "" {
+				if err := calendar.DefaultIfNone(ctx, c, cal); err != nil {
+					return err
+				}
+			}
 		}
-		if err := calendar.SetReadOnly(ctx, c, cal.ID, true); err != nil {
-			return err
-		}
-		_, err = c.Tx.Exec(ctx, `INSERT INTO cal_bindings(id,account_id,calendar_id,remote_ref,remote_name,past_days,future_days)
-			VALUES(gen_random_uuid(),$1,$2,$3,$4,$5,$6)`, account, cal.ID, remote.Ref, remote.Name, past, future)
-		return err
+		return nil
 	})
+}
+
+func (s Service) choose(ctx context.Context, c *ops.Call, account string, x Choice, past, future int) (calendar.Calendar, error) {
+	var cal calendar.Calendar
+	var have, feed bool
+	if err := c.Tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cal_bindings WHERE account_id=$1 AND remote_ref=$2), provider=$3
+		FROM cal_accounts WHERE id=$1`, account, x.Remote.Ref, ICS).Scan(&have, &feed); err != nil {
+		return cal, err
+	}
+	if have {
+		return cal, domain.ErrStateConflict.WithMessage(i18n.T("Tento kalendář už je připojený."))
+	}
+	if x.Write && (feed || x.Remote.ReadOnly) {
+		return cal, domain.ErrInvalid.WithMessage(fmt.Sprintf(i18n.T("Do kalendáře „%s“ tento účet zapisovat nesmí, zvolte jen čtení."), x.Remote.Name))
+	}
+	cal, err := calendar.NewCalendar(ctx, c, x.Remote.Name, x.Space, "", false)
+	if err != nil {
+		return cal, err
+	}
+	if err := calendar.SetReadOnly(ctx, c, cal.ID, !x.Write); err != nil {
+		return cal, err
+	}
+	if err := calendar.SetPerson(ctx, c, cal, x.Person); err != nil {
+		return cal, err
+	}
+	if _, err := c.Tx.Exec(ctx, `INSERT INTO cal_bindings(id,account_id,calendar_id,remote_ref,remote_name,past_days,future_days,may_write)
+		VALUES(gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7)`, account, cal.ID, x.Remote.Ref, x.Remote.Name, past, future, x.Write); err != nil {
+		return cal, err
+	}
+	return calendar.GetCalendar(ctx, c, cal.ID)
 }
 
 // SetWrite allows or stops writing back; reading is always the start.
 func (s Service) SetWrite(ctx context.Context, id *domain.Identity, binding string, write bool) error {
-	return s.owner(ctx, id, "calendar.binding.write", func(c *ops.Call) error {
+	return s.member(ctx, id, "calendar.binding.write", func(c *ops.Call) error {
+		if err := mineBound(ctx, c, binding); err != nil {
+			return err
+		}
 		if err := lockWrites(ctx, c.Tx, binding); err != nil {
 			return err
 		}
@@ -394,7 +553,10 @@ func (s Service) SetWrite(ctx context.Context, id *domain.Identity, binding stri
 
 // Unbind stops synchronising one calendar; its events stay.
 func (s Service) Unbind(ctx context.Context, id *domain.Identity, binding string) error {
-	return s.owner(ctx, id, "calendar.binding.remove", func(c *ops.Call) error {
+	return s.member(ctx, id, "calendar.binding.remove", func(c *ops.Call) error {
+		if err := mineBound(ctx, c, binding); err != nil {
+			return err
+		}
 		if err := lockWrites(ctx, c.Tx, binding); err != nil {
 			return err
 		}
@@ -406,41 +568,57 @@ func (s Service) Unbind(ctx context.Context, id *domain.Identity, binding string
 		if err != nil {
 			return err
 		}
+		if _, err := c.Tx.Exec(ctx, `UPDATE calendars SET default_for=NULL WHERE object_id=$1`, calendarID); err != nil {
+			return err
+		}
 		return calendar.SetReadOnly(ctx, c, calendarID, false)
 	})
 }
 
-// Status lists accounts and chosen calendars for the owner.
+// SyncNow is Sync asked for by the person whose connection it is.
+func (s Service) SyncNow(ctx context.Context, id *domain.Identity, binding string) error {
+	if err := s.member(ctx, id, "", func(c *ops.Call) error { return mineBound(ctx, c, binding) }); err != nil {
+		return err
+	}
+	return s.Sync(ctx, binding)
+}
+
+// Status lists the accounts and chosen calendars of the caller; for the owner of
+// the installation those of everybody.
 func (s Service) Status(ctx context.Context, id *domain.Identity) (accounts []Account, bindings []Binding, err error) {
-	err = s.owner(ctx, id, "", func(c *ops.Call) error {
-		rows, err := c.Tx.Query(ctx, `SELECT id::text, provider, name, allow_private FROM cal_accounts ORDER BY created_at, id`)
+	err = s.member(ctx, id, "", func(c *ops.Call) error {
+		me, all := c.ID.Principal.ID, c.ID.Principal.IsOwner
+		rows, err := c.Tx.Query(ctx, `SELECT a.id::text, a.provider, a.name, a.allow_private, CASE WHEN a.owner_id=$1 THEN '' ELSE p.display_name END
+			FROM cal_accounts a JOIN principals p ON p.id=a.owner_id WHERE a.owner_id=$1 OR $2 ORDER BY a.created_at, a.id`, me, all)
 		if err != nil {
 			return err
 		}
 		if accounts, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (a Account, err error) {
-			return a, r.Scan(&a.ID, &a.Provider, &a.Name, &a.AllowPrivate)
+			return a, r.Scan(&a.ID, &a.Provider, &a.Name, &a.AllowPrivate, &a.Of)
 		}); err != nil {
 			return err
 		}
 		rows, err = c.Tx.Query(ctx, `SELECT b.id::text, b.account_id::text, b.calendar_id::text, o.title, a.provider, a.name, b.remote_name,
-			b.may_write, b.past_days, b.future_days, (SELECT count(*) FROM cal_conflicts x WHERE x.binding_id=b.id),
+			b.remote_ref, b.may_write, b.past_days, b.future_days, (SELECT count(*) FROM cal_conflicts x WHERE x.binding_id=b.id),
 			b.last_success, b.last_change, b.last_error
-			FROM cal_bindings b JOIN cal_accounts a ON a.id=b.account_id JOIN objects o ON o.id=b.calendar_id ORDER BY a.created_at, o.title, b.id`)
+			FROM cal_bindings b JOIN cal_accounts a ON a.id=b.account_id JOIN objects o ON o.id=b.calendar_id
+			WHERE a.owner_id=$1 OR $2 ORDER BY a.created_at, o.title, b.id`, me, all)
 		if err != nil {
 			return err
 		}
 		bindings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (b Binding, err error) {
 			return b, r.Scan(&b.ID, &b.AccountID, &b.CalendarID, &b.Calendar, &b.Provider, &b.Account, &b.RemoteName,
-				&b.Write, &b.PastDays, &b.FutureDays, &b.Conflicts, &b.LastSuccess, &b.LastChange, &b.LastError)
+				&b.Ref, &b.Write, &b.PastDays, &b.FutureDays, &b.Conflicts, &b.LastSuccess, &b.LastChange, &b.LastError)
 		})
 		if err != nil {
 			return err
 		}
-		// A calendar the owner cannot read stays listed, to be stopped or
+		// A calendar the caller cannot read stays listed, to be stopped or
 		// disconnected, and tells nothing about itself.
 		for i := range bindings {
 			b := &bindings[i]
-			_, err := calendar.GetCalendar(ctx, c, b.CalendarID)
+			cal, err := calendar.GetCalendar(ctx, c, b.CalendarID)
+			b.Visibility, b.Person, b.Default = cal.Visibility, cal.Person, cal.Default
 			if err != nil && domain.AsError(err).Code != domain.ErrNotFound.Code {
 				return err
 			}
@@ -499,7 +677,11 @@ func (s Service) Tick(ctx context.Context) error {
 		if !c.ModuleOn(ctx, domain.ModCalendar) {
 			return nil
 		}
-		rows, err := c.Tx.Query(ctx, `SELECT id::text FROM cal_bindings WHERE next_run IS NULL OR next_run<=$1 ORDER BY next_run NULLS FIRST, id`, c.Now)
+		// A change made in the Hub does not wait for the next reading, only for
+		// the end of the pause after a failure. Such ones go first.
+		rows, err := c.Tx.Query(ctx, `SELECT id::text FROM (SELECT b.id, b.next_run, b.may_write AND NOT b.backing_off
+				AND EXISTS(SELECT 1 FROM cal_changes x WHERE x.calendar_id=b.calendar_id) AS changed FROM cal_bindings b) d
+			WHERE changed OR next_run IS NULL OR next_run<=$1 ORDER BY changed DESC, next_run NULLS FIRST, id`, c.Now)
 		if err != nil {
 			return err
 		}
@@ -538,6 +720,10 @@ func (s Service) claim(ctx context.Context, binding string) (*job, error) {
 			return err
 		}
 		out = &j
+		// This run reads what they stand for; one that commits later stays.
+		if _, err := c.Tx.Exec(ctx, `DELETE FROM cal_changes WHERE calendar_id=$1`, j.calendarID); err != nil {
+			return err
+		}
 		j.account, j.secret, j.ownerID, err = s.open(ctx, c.Tx, account)
 		return err
 	})
@@ -603,7 +789,7 @@ func (s Service) check(ctx context.Context, c *ops.Call, j *job, lock string, fn
 	if err != nil {
 		return errRevoked
 	}
-	if !id.Principal.IsOwner {
+	if !MayConnect(id) {
 		return errRevoked
 	}
 	c = c.As(id)
@@ -633,7 +819,10 @@ func (s Service) Sync(ctx context.Context, binding string) error {
 	// The outcome is kept even when the caller is leaving.
 	end := context.WithoutCancel(ctx)
 	saveErr := s.Runner.System(end, func(c *ops.Call) error {
-		message, wait := "", every
+		message, wait := "", every(j.account.Provider)
+		// One event that cannot be expressed there stops no other one, so the
+		// next change does not wait for the pause either (backing_off).
+		//
 		// What somebody changed under the run is left to the next one, which
 		// comes soon. It is said only when no run has succeeded for long.
 		meanwhile := errors.Is(err, ErrPrecondition)
@@ -648,19 +837,19 @@ func (s Service) Sync(ctx context.Context, binding string) error {
 		case errors.Is(err, errOff):
 			message = i18n.T("Modul kalendáře je vypnutý.")
 		case errors.Is(err, errRevoked):
-			message, wait = i18n.T("Vlastník připojení už do kalendáře nesmí zapisovat."), 2*every
+			message, wait = i18n.T("Vlastník připojení už do kalendáře nesmí zapisovat."), retry
 		case meanwhile:
 			message, wait = Message(err), time.Minute
 		case err != nil:
-			message, wait = Message(err), 2*every
+			message, wait = Message(err), retry
 		}
-		_, e := c.Tx.Exec(end, `UPDATE cal_bindings SET lease=NULL, lease_until=NULL, next_run=$3, last_change=$5,
+		_, e := c.Tx.Exec(end, `UPDATE cal_bindings SET lease=NULL, lease_until=NULL, next_run=$3, last_change=$5, backing_off=$10,
 			last_error=CASE WHEN $8 AND coalesce(last_success, failing_since, $6)>$9 THEN '' ELSE $4 END,
 			failing_since=CASE WHEN $4='' THEN NULL ELSE coalesce(failing_since, $6) END,
 			last_success=CASE WHEN $4='' THEN $6 ELSE last_success END,
 			empty_since=CASE WHEN $7 THEN coalesce(empty_since,$6) WHEN $4='' THEN NULL ELSE empty_since END WHERE id=$1 AND lease=$2`,
 			j.id, j.lease, c.Now.Add(wait), message, n.String(), c.Now, errors.Is(err, ErrEmpty),
-			meanwhile, c.Now.Add(-time.Hour))
+			meanwhile, c.Now.Add(-time.Hour), err != nil && !errors.Is(err, ErrUnsupported))
 		return e
 	})
 	return errors.Join(err, saveErr)
@@ -1579,11 +1768,13 @@ func seen(local calendar.Local, remote *calendar.Resource) string {
 	return side(&local.Resource, local.Gone) + "." + side(remote, false)
 }
 
-// Conflicts lists what waits for a decision in calendars the owner can read.
+// Conflicts lists what waits for a decision in the caller's connections (those of
+// everybody for the owner of the installation), of calendars they can read.
 func (s Service) Conflicts(ctx context.Context, id *domain.Identity) (out []Conflict, err error) {
-	err = s.owner(ctx, id, "", func(c *ops.Call) error {
+	err = s.member(ctx, id, "", func(c *ops.Call) error {
 		rows, err := c.Tx.Query(ctx, `SELECT x.id::text, x.object_id::text, b.calendar_id::text, x.remote FROM cal_conflicts x
-			JOIN cal_bindings b ON b.id=x.binding_id ORDER BY x.created_at, x.id`)
+			JOIN cal_bindings b ON b.id=x.binding_id JOIN cal_accounts a ON a.id=b.account_id
+			WHERE a.owner_id=$1 OR $2 ORDER BY x.created_at, x.id`, c.ID.Principal.ID, c.ID.Principal.IsOwner)
 		if err != nil {
 			return err
 		}
@@ -1641,7 +1832,7 @@ func (s Service) Resolve(ctx context.Context, id *domain.Identity, conflict stri
 	if !core.ValidID(conflict) {
 		return solved
 	}
-	change := s.owner
+	change := s.member
 	if !keepHub {
 		change = s.removing // the version from over there may cancel or delete
 	}
@@ -1655,6 +1846,12 @@ func (s Service) Resolve(ctx context.Context, id *domain.Identity, conflict stri
 			return solved
 		}
 		if err != nil {
+			return err
+		}
+		if err := mineBound(ctx, c, binding); err != nil {
+			if domain.AsError(err).Code == domain.ErrNotFound.Code {
+				return solved // somebody else's is as good as none
+			}
 			return err
 		}
 		err = c.Tx.QueryRow(ctx, `DELETE FROM cal_conflicts WHERE id=$1
