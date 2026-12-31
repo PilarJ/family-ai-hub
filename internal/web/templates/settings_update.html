@@ -16,6 +16,19 @@
 {{if not .Status.HelperSeen.IsZero}}<p class="hint">Naposledy se ozval {{local .Status.HelperSeen}}.</p>{{end}}
 </section>{{end}}
 
+{{if or .CanInstall (ne .Choice.Mode "auto")}}{{template "signin" .}}{{end}}
+
+{{if .CanInstall}}<form class="card" method="post" action="/settings/update/install">
+<h2>Nainstalovat verzi {{.Available.Version}}</h2>
+<input type="hidden" name="version" value="{{.Available.Version}}">
+{{if .FailedBefore}}<p class="notice">Instalace této verze se už jednou nepovedla, sama se znovu nespustí.</p>{{end}}
+{{if and (eq .Choice.Mode "auto") (not .FailedBefore)}}<p>Sama se nainstaluje mezi {{.Choice.WindowStart}} a {{.Choice.WindowEnd}}. Nemusíte na to čekat, tady ji nainstalujete hned.</p>{{end}}
+<p>Nejdřív se zazálohují data. Hub bude několik minut nedostupný; když nová verze nenaběhne, vrátí se ta současná.</p>
+{{if not .External}}<label for="password">Vaše heslo do Hubu</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>{{end}}
+<button>{{if .FailedBefore}}Zkusit znovu{{else}}Aktualizovat teď{{end}}</button>
+</form>{{end}}
+
 <section class="card">
 <h2>Verze</h2>
 <p>Nainstalovaná verze: <strong>{{.Installed}}</strong></p>
@@ -26,18 +39,6 @@
 {{if not .Status.LastCheck.IsZero}}<p class="hint">Naposledy zkontrolováno {{local .Status.LastCheck}}.</p>{{end}}
 {{if and .Running (not .Busy)}}<form method="post" action="/settings/update/check"><button class="secondary">Zkontrolovat teď</button></form>{{end}}
 </section>
-
-{{if or (and .Available .Running (not .Busy)) (ne .Choice.Mode "auto")}}{{template "signin" .}}{{end}}
-
-{{if and .Available .Running (not .Busy)}}<form class="card" method="post" action="/settings/update/install">
-<h2>Nainstalovat verzi {{.Available.Version}}</h2>
-<input type="hidden" name="version" value="{{.Available.Version}}">
-{{if .FailedBefore}}<p class="notice">Instalace této verze se už jednou nepovedla, sama se znovu nespustí.</p>{{end}}
-<p>Nejdřív se zazálohují data. Hub bude několik minut nedostupný; když nová verze nenaběhne, vrátí se ta současná.</p>
-{{if not .External}}<label for="password">Vaše heslo do Hubu</label>
-<input id="password" name="password" type="password" autocomplete="current-password" required>{{end}}
-<button>{{if .FailedBefore}}Zkusit znovu{{else}}Aktualizovat{{end}}</button>
-</form>{{end}}
 
 {{if .ResultText}}<section class="card">
 <h2>Poslední operace</h2>
@@ -56,6 +57,7 @@
 <input id="window_end" name="window_end" type="time" required value="{{.Choice.WindowEnd}}">
 {{if and (ne .Choice.Mode "auto") (not .External)}}<label for="auto_password">Vaše heslo do Hubu (jen pro zapnutí automatických aktualizací)</label>
 <input id="auto_password" name="password" type="password" autocomplete="current-password">{{end}}
+<p class="hint">Aktualizovat tlačítkem jde kdykoli, i když je zapnutá automatická aktualizace.</p>
 <p class="hint">Čas podle časového pásma Hubu. Verzi, která se nepovedla, Hub sám znovu nezkouší.</p>
 <button>Uložit</button>
 </form>

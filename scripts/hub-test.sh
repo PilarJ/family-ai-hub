@@ -3504,7 +3504,7 @@ ua_stubs='to_new() { echo "# HUB_SETTINGS_DIR" >"$ENV_DIR/releases/$1/compose/co
 	mkdir -p "$REL_DIR/config"; echo key >"$REL_DIR/config/release-keys.txt"
 	ua_fetch() { case "$1" in *fail*) return 1 ;; *) echo x >"$2" ;; esac; }
 	ua_hubd() { case "$*" in
-		*"release check"*) cat >/dev/null; printf "%s\n" version=1.2.0 newer=${NEWER:-yes} notes_url=https://example.test/notes bundle_url=https://example.test/b manifest_url=https://example.test/m signature_url=https://example.test/s ;;
+		*"release check"*) cat >/dev/null; case "$*" in *"--installed 1.2.0"*) NEWER=no ;; esac; printf "%s\n" version=1.2.0 newer=${NEWER:-yes} notes_url=https://example.test/notes bundle_url=https://example.test/b manifest_url=https://example.test/m signature_url=https://example.test/s ;;
 		*) echo "${VOUT-1.2.0}"; return ${VRC:-0} ;; esac; }
 	ua_unpack() { log unpack; echo /new; }
 	ua_running() { :; }
@@ -3529,6 +3529,15 @@ n=ua-check
 scenario $n "$ua_stubs; wish check ''; cmd_update_agent run"
 status_has "$n: offered" '"available":{"version":"1.2.0","notes_url":"https://example.test/notes"'
 hasnt "$n: nothing installed" 'cli update'
+
+# The answer of the release before says nothing about this one.
+n=ua-recheck
+scenario $n "$ua_stubs; env_set HUB_UPDATE_FEED ''; wish check ''; cmd_update_agent run
+	env_set HUB_UPDATE_FEED https://example.test/feed; cmd_update_agent run; cp \"\$ENV_DIR/settings/host/status.json\" \"\$ENV_DIR/same.json\"
+	NEWER=no; echo 1.2.0 >\"\$ENV_DIR/current\"; load_env; cmd_update_agent run"
+check "$n: same release waits for its time" 1 "$(grep -c '"check_error":"Zdroj' "$E/same.json")"
+status_has "$n: asked again after an update" '"check_error":""'
+status_has "$n: the old failure is gone" '"last":null'
 
 n=ua-update
 scenario $n "$ua_stubs; wish update 1.2.0; cmd_update_agent run; cmd_update_agent run"

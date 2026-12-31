@@ -167,6 +167,41 @@ func TestUpdateRequests(t *testing.T) {
 	}
 }
 
+// Automatic updates and a waiting check leave the button where it is.
+func TestInstallByHandWithAutomaticUpdates(t *testing.T) {
+	s := newSettingsApp(t, false)
+	if err := s.dir.SaveUpdate(settings.Update{Mode: "auto", WindowStart: "03:00", WindowEnd: "05:00"}); err != nil {
+		t.Fatal(err)
+	}
+	s.helper(time.Minute, available)
+	offered := func(want bool) {
+		t.Helper()
+		body := s.status(s.get("adam", "/settings/update"), 200)
+		if strings.Contains(body, "/settings/update/install") != want {
+			t.Fatalf("install form offered: %v, want %v", !want, want)
+		}
+	}
+	offered(true)
+	s.status(s.post("adam", "/settings/update/check"), http.StatusSeeOther)
+	offered(true)
+	s.helper(0, strings.Replace(available, `"idle"`, `"checking"`, 1))
+	offered(true)
+	s.status(s.post("adam", "/settings/update/install", "version", "1.2.0", "password", ownerPass), http.StatusSeeOther)
+	r := s.request()
+	if r.Action != settings.ActionUpdate || r.Version != "1.2.0" {
+		t.Fatalf("%+v", r)
+	}
+	// The end of the replaced check is not the answer to the installation.
+	s.helper(0, available+`,"last":{"action":"check","result":"ok","message":"x","at":"`+time.Now().Add(5*time.Second).UTC().Format(time.RFC3339)+`"}`)
+	offered(false)
+	// Another wish is not replaced.
+	if _, err := s.dir.SaveRequest(settings.ActionParts, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	offered(false)
+	s.status(s.post("adam", "/settings/update/install", "version", "1.2.0", "password", ownerPass), 400)
+}
+
 func TestUpdateWindowAndExternalOwner(t *testing.T) {
 	s := newSettingsApp(t, false)
 	s.status(s.post("adam", "/settings/update/window", "mode", "auto", "window_start", "3", "window_end", "05:00"), 400)

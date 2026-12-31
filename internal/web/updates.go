@@ -84,6 +84,7 @@ type hostState struct {
 	Running, Broken  bool
 	Busy             bool // a request waits or an operation runs
 	Waiting, Expired bool // the request: not picked up yet, or never
+	Checking         bool // busy only with looking for a new version
 }
 
 func (u *UI) hostState(ctx context.Context) hostState {
@@ -106,13 +107,16 @@ func (u *UI) hostState(ctx context.Context) hostState {
 	h.Request = req
 	if req.ID != "" {
 		handled := found && status.State == settings.StateIdle && (status.RequestID == req.ID ||
-			status.Last != nil && status.Last.At.After(req.At) ||
+			status.Last != nil && status.Last.Action == req.Action && status.Last.At.After(req.At) ||
 			req.Action == settings.ActionCheck && status.LastCheck.After(req.At))
 		old := now.Sub(req.At)
 		h.Waiting = !handled && old > -time.Minute && old < requestValid
 		h.Expired = !handled && !h.Waiting && old >= requestValid && old < 24*time.Hour
 	}
 	h.Busy = h.Waiting || h.Running && working
+	// Only another wish must not be replaced by an installation; a check may be.
+	h.Checking = h.Running && h.Busy && (!h.Waiting || req.Action == settings.ActionCheck) &&
+		(!working || status.State == settings.StateChecking)
 	return h
 }
 
@@ -181,6 +185,7 @@ type updateView struct {
 	Installed, BusyText string
 	Available           *settings.Available
 	FailedBefore        bool
+	CanInstall          bool // a mere check does not stand in the way
 	UpToDate            bool
 	ActionText          string
 	ResultText, Tone    string
@@ -193,6 +198,7 @@ func (u *UI) updateState(r *http.Request, id *domain.Identity) updateView {
 	s := v.Status
 	v.Installed, v.Available = u.installed(s), u.newer(s)
 	v.UpToDate = v.Available == nil && s.CheckError == "" && !s.LastCheck.IsZero()
+	v.CanInstall = v.Available != nil && v.Running && (!v.Busy || v.Checking)
 	if v.Available != nil {
 		v.FailedBefore = slices.Contains(s.FailedVersions, v.Available.Version)
 	}
@@ -294,7 +300,7 @@ func (u *UI) updateInstall(w http.ResponseWriter, r *http.Request, id *domain.Id
 	switch {
 	case !v.Running:
 		problem(noHelper)
-	case v.Busy:
+	case v.Busy && !v.Checking:
 		problem(alreadyBusy)
 	case v.Available == nil || version != v.Available.Version:
 		problem(i18n.T("Nabídka verzí se mezitím změnila. Zkontrolujte ji a odešlete znovu."))

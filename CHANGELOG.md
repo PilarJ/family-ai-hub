@@ -1,5 +1,14 @@
 # Changes
 
+## 1.5.1
+
+**Fixed**
+
+- With automatic updates on, a new version can plainly be installed by hand too: the button is at the top of the page,
+  says when the version would install itself, and no longer disappears while the Hub looks for new versions.
+- After an update the Hub looks for new versions at once, so the settings page no longer shows the result of a check made
+  by the previous version.
+
 ## 1.5.0
 
 **New**

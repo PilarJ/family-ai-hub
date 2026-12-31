@@ -9,7 +9,7 @@
 # sees; status.json is only ever written from it.
 
 UA_KEYS="last_check check_error avail_version avail_notes handled_id next_check retry_after
-last_action last_version last_result last_message last_at failed pending"
+last_action last_version last_result last_message last_at failed pending checked_by"
 
 ua_dir() { printf '%s/update-agent' "$ENV_DIR"; }
 ua_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
@@ -158,7 +158,7 @@ ua_check() {
 	local url answer="" out
 	ua_found=""
 	ua_publish checking
-	ua_last_check="$(ua_now)"
+	ua_last_check="$(ua_now)" ua_checked_by="$(ua_installed)"
 	ua_next_check=$(($(date +%s) + 82800 + RANDOM % 7200))
 	url="$(ua_feed)"
 	ua_check_error=""
@@ -179,6 +179,10 @@ ua_check() {
 	if [ -n "$ua_check_error" ]; then
 		ua_save
 		return 1
+	fi
+	# A failed check from before says nothing any more.
+	if [ "$ua_last_action$ua_last_result" = checkfailed ]; then
+		ua_last_action="" ua_last_version="" ua_last_result="" ua_last_message="" ua_last_at=""
 	fi
 	ua_avail_version="" ua_avail_notes=""
 	if [ "$(ua_value "$answer" newer)" = yes ]; then
@@ -542,6 +546,8 @@ ua_run() {
 	if [ -n "$ua_avail_version" ] && [ "$ua_avail_version" = "$(ua_installed)" ]; then
 		ua_avail_version="" ua_avail_notes=""
 	fi
+	# Another release may know another feed and key: its first run asks at once.
+	[ "$ua_checked_by" = "$(ua_installed)" ] || ua_next_check=0
 	if ua_request; then
 		# Recorded first: a wish is never carried out twice.
 		ua_handled_id="$ua_req_id"
