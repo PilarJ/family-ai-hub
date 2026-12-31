@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<!-- With no-referrer (the header) browsers send "Origin: null" on form posts, which
+     cross-origin protection rejects on plain HTTP where Sec-Fetch-Site is absent. -->
+<meta name="referrer" content="same-origin">
+{{if .Refresh}}<noscript><meta http-equiv="refresh" content="{{.Refresh}}"></noscript>
+<script src="/static/refresh.js" data-seconds="{{.Refresh}}" defer></script>
+{{end}}
+<title>{{.Title}} · Family AI Hub</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+{{if .Script}}<script src="{{.Script}}" defer></script>
+{{end}}
+</head>
+<body>
+<a class="skip" href="#obsah">Přeskočit na obsah</a>
+<header class="top">
+<a class="brand" href="/">Family AI Hub</a>
+{{if .Demo}}<span class="badge demo">Demo</span>{{end}}
+{{if .User}}{{block "nav" .}}<nav aria-label="Hlavní">
+<a href="/memories" {{if eq .Nav "memories"}}aria-current="page"{{end}}>Paměť</a>
+<a href="/tasks" {{if eq .Nav "tasks"}}aria-current="page"{{end}}>Úkoly</a>
+<a href="/home" {{if eq .Nav "home"}}aria-current="page"{{end}}>Domácnost</a>
+<a href="/connections" {{if eq .Nav "connections"}}aria-current="page"{{end}}>Připojení</a>
+</nav>{{end}}
+<form class="logout" method="post" action="/logout"><span>{{.User}}</span> <button class="link">Odhlásit</button></form>{{end}}
+</header>
+<main id="obsah">
+<h1>{{.Title}}</h1>
+{{with .Banner}}<p class="notice banner">{{.Text}} <a href="{{.Href}}">{{.Link}}</a></p>{{end}}
+{{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{template "content" .}}
+</main>
+<footer>© {{year}} Family AI Hub</footer>
+</body>
+</html>

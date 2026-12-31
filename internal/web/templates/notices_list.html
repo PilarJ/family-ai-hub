@@ -1,0 +1,16 @@
+{{define "content"}}{{with .Data.V}}
+<div class="actions">
+<a class="button secondary" href="/notices{{if not .All}}?all=1{{end}}">{{if .All}}Jen nevyřízená{{else}}Ukázat i vyřízená{{end}}</a>
+<a class="button secondary" href="/notices/settings">Telefony a tiché hodiny</a>
+{{if .Open}}<form method="post" action="/notices/confirm">{{requestKey}}{{range .Items}}{{if .Open}}<input type="hidden" name="id" value="{{.ID}}">{{end}}{{end}}<button class="secondary">Označit vše jako přečtené</button></form>{{end}}
+</div>
+<ul class="list">{{range .Items}}<li class="card">
+<p><strong>{{if .URL}}<a href="{{.URL}}">{{seen .Title}}</a>{{else}}{{seen .Title}}{{end}}</strong></p>
+{{with .Body}}<p>{{seen .}}</p>{{end}}
+<p class="meta{{if .Tone}} tone-{{.Tone}}{{end}}">{{.When}} · {{.Label}}{{range .Phones}} · {{.Name}}: {{.Value}}{{end}}</p>
+{{if .Open}}<div class="actions">{{$id := .ID}}
+{{range .Offered}}<form method="post" action="/notices/{{$id}}">{{requestKey}}<input type="hidden" name="action" value="{{.Name}}"><button>{{.Label}}</button></form>{{end}}
+<form method="post" action="/notices/{{.ID}}">{{requestKey}}<button class="secondary">Přečteno</button></form>
+</div>{{end}}
+</li>{{else}}<li class="empty">Žádná upozornění. Co teprve čeká, najdete u úkolů.</li>{{end}}</ul>
+{{end}}{{end}}

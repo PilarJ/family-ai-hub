@@ -1,0 +1,5 @@
+# Address of the release feed for the update helper (./hub update-agent): the
+# GitHub API "latest release" of the repository, for example
+#   https://api.github.com/repos/OWNER/REPO/releases/latest
+# Empty until the repository exists. HUB_UPDATE_FEED in env overrides it.
+https://api.github.com/repos/PilarJ/family-ai-hub/releases/latest

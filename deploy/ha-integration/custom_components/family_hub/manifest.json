@@ -1,0 +1,13 @@
+{
+  "domain": "family_hub",
+  "name": "Family AI Hub",
+  "codeowners": ["@PilarJ"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/PilarJ/family-ai-hub-ha",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/PilarJ/family-ai-hub-ha/issues",
+  "requirements": [],
+  "version": "1.0.1"
+}

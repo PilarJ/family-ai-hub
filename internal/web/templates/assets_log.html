@@ -1,0 +1,24 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p><a href="/assets/{{.Log.AssetID}}">{{.Log.Asset}}</a> · {{.Log.DoneOn}} <span class="meta">{{.Log.Visibility}}</span></p>
+{{if .Tasks}}<section class="card"><h2>Otevřené úkoly k této věci</h2><p class="hint">Splnil tento servis některý z nich?</p><ul class="plainlist lines">{{range .Tasks}}<li><div>{{.Title}} <span class="meta">{{.Due}}</span></div><form method="post" action="/service/{{$v.Log.ID}}">{{requestKey}}<input type="hidden" name="todo_id" value="{{.ID}}"><button class="secondary">Propojit a splnit<span class="sr"> {{.Title}}</span></button></form></li>{{end}}</ul></section>{{end}}
+{{if .May}}<form class="card" method="post" action="/service/{{.Log.ID}}">
+<h2>Opravit záznam</h2>
+<input type="hidden" name="version" value="{{.Log.Version}}">
+<label class="field">Co se udělalo <input name="work" value="{{.Log.Work}}" required maxlength="200"></label>
+<label class="field">Den <input type="date" name="done_on" value="{{.Log.DoneOn}}"></label>
+<label class="field">Kdo <input name="done_by" value="{{.Log.DoneBy}}"></label>
+<label class="field">Díl <input name="part" value="{{.Log.Part}}"></label>
+<label class="field">Tachometr (km) <input name="odometer" inputmode="decimal" value="{{.Log.OdometerText}}"></label>
+<label class="field">Motohodiny <input name="hours" inputmode="decimal" value="{{.Log.HoursText}}"></label>
+<label class="field">Cena <input name="amount" inputmode="decimal" value="{{.Log.AmountText}}"></label>
+<label class="field">Měna <input name="currency" value="{{or .Log.Currency "CZK"}}" maxlength="3"></label>
+<label class="field">Poznámka <textarea name="note" rows="3">
+{{.Log.Note}}</textarea></label>
+<button>Uložit opravu</button>
+</form>{{end}}
+<section class="card"><h2>Doklady</h2>
+{{if .Files}}<ul class="plainlist lines">{{range .Files}}<li><div><a href="/files/{{.ID}}">{{.Filename}}</a></div>{{if $v.May}}<form method="post" action="/files/{{.ID}}/delete"><button class="secondary">Smazat<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné soubory.</p>{{end}}
+{{if .May}}<form method="post" action="/records/{{.Log.ID}}/files" enctype="multipart/form-data">{{requestKey}}<label class="field">Přiložit účtenku <input type="file" name="file" multiple required></label><button>Nahrát</button></form>{{end}}
+</section>
+{{if .Revisions}}<section class="card"><h2>Dřívější hodnoty</h2><ul class="plainlist lines">{{range .Revisions}}<li><div>{{.Who}} <span class="meta">{{.At}}</span><br>{{range $k, $val := .Value}}{{if $val}}{{$k}}: {{$val}}; {{end}}{{end}}</div></li>{{end}}</ul></section>{{end}}
+{{end}}{{end}}

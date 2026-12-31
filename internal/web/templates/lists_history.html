@@ -1,0 +1,5 @@
+{{define "content"}}{{with .Data.V}}
+<p class="hint"><a href="{{.Path}}">Zpět na seznam</a></p>
+<ul class="timeline">{{range .Entries}}<li>{{.Name}} – {{.Action}}<span class="meta">{{.Who}} · {{local .At}}</span></li>
+{{end}}</ul>
+{{end}}{{end}}

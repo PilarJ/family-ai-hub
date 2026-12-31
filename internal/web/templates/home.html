@@ -1,0 +1,9 @@
+{{define "content"}}{{with .Data.V}}
+{{if .States}}<ul class="tiles">{{range .States}}<li class="card">
+<h2>{{.Label}}</h2>
+{{if .MeasuredAt.IsZero}}<p class="value none">nedostupné</p>
+{{else}}<p class="value">{{.Value}} <span>{{.Unit}}</span></p>
+<p class="meta">{{if .Stale}}<span class="tag warn">zastaralá hodnota</span>{{end}}{{if .Demo}}<span class="tag warn">demo</span>{{end}} měřeno {{local .MeasuredAt}}</p>{{end}}
+</li>{{end}}</ul>
+{{else}}<p class="empty">Nemáte přidělené žádné hodnoty z domácnosti.</p>{{end}}
+{{end}}{{end}}

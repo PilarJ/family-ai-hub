@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>search.js: running</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<!--
+  Check of static/search.js in a real browser. Open this file (or serve this
+  folder) and wait for the title to say PASS or FAIL. The server is replaced by
+  answers that arrive after ?delay= milliseconds (default 400); what an option
+  "opens" is a #fragment, so the page stays.
+  By hand or with Playwright, after the run: type a word, wait, press ArrowDown,
+  change the word and press Enter at once. The address must not change.
+-->
+<form id="najit" class="find" method="post" action="#form-sent" role="search">
+<label class="sr" for="najit-q">Hledat v poznámkách a úkolech</label>
+<input id="najit-q" name="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="najit-list">
+<div class="found" hidden><ul id="najit-list" role="listbox" aria-label="Nalezené záznamy"></ul><p role="status"></p></div>
+</form>
+<pre id="report"></pre>
+<script>
+const delay = Number(new URLSearchParams(location.search).get("delay") || 400);
+window.fetch = (url, options) => new Promise((resolve) => {
+  const q = options.body.get("q");
+  setTimeout(() => resolve({
+    ok: true, status: 200,
+    json: async () => ({ notice: "Nalezeno: 1", items: [{ href: "#" + q, text: "výsledek pro " + q, meta: "", when: "" }] }),
+  }), delay);
+});
+</script>
+<script src="static/search.js"></script>
+<script>
+(async () => {
+  const input = document.getElementById("najit-q"), list = document.getElementById("najit-list");
+  const report = document.getElementById("report");
+  let failed = 0;
+  const check = (name, ok) => { report.textContent += (ok ? "PASS " : "FAIL ") + name + "\n"; if (!ok) failed++; };
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const type = (value) => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); };
+  const key = (name) => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const answered = async (value) => { type(value); await sleep(150 + delay + 200); };
+
+  input.focus();
+  await answered("mleko");
+  key("ArrowDown");
+  check("an option is chosen", list.querySelector('[aria-selected="true"]') !== null);
+
+  type("chleb");
+  check("Enter at once does not take the key", !key("Enter"));
+  check("Enter at once opens nothing", location.hash === "");
+  list.firstElementChild.click();
+  key("ArrowDown");
+  key("Enter");
+  check("an old option can be neither clicked nor chosen", location.hash === "");
+  check("the choice is gone for assistive technology", !input.hasAttribute("aria-activedescendant"));
+
+  await sleep(150 + delay + 200);
+  key("ArrowDown");
+  check("the new result opens", key("Enter") && location.hash === "#chleb");
+
+  history.replaceState(null, "", location.pathname + location.search);
+  input.value = "";
+  type("");
+  document.title = "search.js: " + (failed ? "FAIL" : "PASS");
+})();
+</script>
+</body>
+</html>

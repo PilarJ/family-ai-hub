@@ -1,0 +1,29 @@
+configuration:
+  api_url:
+    name: Hub address
+    description: Exactly the same address as HUB_BASE_URL, for example http://192.168.1.10:8480.
+  ca_file:
+    name: Local authority certificate
+    description: Only for a Hub with HTTPS from its own authority. Copy its certificate into the configuration and enter for example /private/homeassistant/family-hub-ca.crt.
+  node_token:
+    name: Node token
+    description: Token of a node of type ha_bridge (queue home, operation propose).
+  claude_code_oauth_token:
+    name: Claude Code token
+    description: Created with the command claude setup-token. Stored in the app configuration and in Home Assistant backups.
+  claude_model:
+    name: Model
+    description: Optional. Empty means the default model of the account.
+  claude_max_turns:
+    name: Maximum number of turns
+  claude_max_budget_usd:
+    name: Budget of one task (USD)
+  claude_timeout:
+    name: Task time limit
+    description: For example 10m.
+  deny_keywords:
+    name: Additional forbidden words
+    description: A change that contains them is refused. Enter the same values in the Family Hub Applier app too.
+  auto_apply_entities:
+    name: Entities for automatic apply
+    description: Exact entity_ids that an approved change may control on its own. An empty list means nothing is applied automatically. For a script, scene or group you answer for its content. Enter the same in both apps.

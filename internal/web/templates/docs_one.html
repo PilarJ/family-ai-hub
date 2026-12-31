@@ -1,0 +1,50 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .D}}
+<p class="meta">{{.TypeName}} · vidí: {{.Visibility}}{{if eq .Status "replaced"}} · nahrazeno{{end}}{{if eq .Status "archived"}} · vyřazeno{{end}}</p>
+<ul class="plainlist">
+{{with .Person}}<li>Týká se: {{seen .}}</li>{{end}}
+{{with .About}}<li>K věci: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+{{with .Issuer}}<li>Vydal: {{seen .}}</li>{{end}}
+{{with .IssuedOn}}<li>Vydáno: {{day .}}</li>{{end}}
+{{with .ValidTo}}<li>Platí do: {{day .}}</li>{{end}}
+{{with .NoticeBy}}<li>Vypovědět nejpozději: {{day .}}</li>{{end}}
+{{with .Note}}<li>{{seen .}}</li>{{end}}
+{{with .Replaces}}<li>Nahradil: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+{{with .ReplacedBy}}<li>Nahrazen: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+</ul>
+{{if .Number}}<p>Číslo: <strong>{{if $v.Number}}{{seen $v.Number}}{{else}}{{.Number}}{{end}}</strong></p>
+{{if not $v.Number}}<form method="post" action="/docs/{{.ID}}/number"><button class="secondary">Ukázat celé číslo</button></form>{{end}}{{end}}
+{{end}}
+
+<section class="card"><h2>Soubory</h2>
+{{if .Files}}<ul class="plainlist lines">{{range .Files}}<li><div><a href="/files/{{.ID}}">{{seen .Filename}}</a></div>{{if $v.May}}<form method="post" action="/files/{{.ID}}/delete"><button class="secondary">Smazat<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné soubory. Doklad funguje i bez nich.</p>{{end}}
+{{if .May}}<form method="post" action="/records/{{.D.ID}}/files" enctype="multipart/form-data">{{requestKey}}<input type="hidden" name="role" value="scan">
+<label class="field">Vyfotit nebo přiložit <input type="file" name="file" multiple required></label><div class="actions"><button class="secondary">Nahrát</button></div></form>{{end}}
+</section>
+
+{{if .May}}{{with .D}}
+<details><summary>Upravit</summary><form method="post" action="/docs/{{.ID}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Druh <select name="type">{{range $v.Types}}<option value="{{.Value}}"{{if eq .Value $v.D.Type}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<label class="field">Název <input name="title" required maxlength="200" value="{{.Title}}"></label>
+<label class="field">Koho se týká <input name="person" maxlength="100" value="{{.Person}}"></label>
+<label class="field">Nové číslo (prázdné = beze změny) <input name="number" maxlength="100" autocomplete="off"></label>
+<label class="field">Vydal <input name="issuer" maxlength="200" value="{{.Issuer}}"></label>
+<label class="field">Vydáno <input type="date" name="issued_on" value="{{with .IssuedOn}}{{.}}{{end}}"></label>
+<label class="field">Platí do <input type="date" name="valid_to" value="{{with .ValidTo}}{{.}}{{end}}"></label>
+<label class="field">Vypovědět nejpozději <input type="date" name="notice_by" value="{{with .NoticeBy}}{{.}}{{end}}"></label>
+<label class="field">Upozornit dní předem <input name="lead_days" value="{{$v.Leads}}"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="4000">
+{{.Note}}</textarea></label>
+{{if $v.Author}}<input type="hidden" name="was_space" value="{{.Space}}"><label class="field">Kdo to uvidí <select name="space">{{range $v.Spaces}}<option value="{{.Slug}}"{{if eq .Slug $v.D.Space}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+<label class="check"><input type="checkbox" name="archived" value="1"{{if .ArchivedAt}} checked{{end}}> Vyřazeno</label>
+<div class="actions"><button>Uložit</button></div></form></details>
+{{if ne .Status "replaced"}}<details><summary>Nahradit novým dokladem</summary><form method="post" action="/docs/{{.ID}}/replace">{{requestKey}}
+<label class="field">Název (prázdné = stejný) <input name="title" maxlength="200"></label>
+<label class="field">Nové číslo <input name="number" maxlength="100" autocomplete="off"></label>
+<label class="field">Vydáno <input type="date" name="issued_on"></label>
+<label class="field">Platí do <input type="date" name="valid_to"></label>
+<label class="field">Vypovědět nejpozději <input type="date" name="notice_by"></label>
+<div class="actions"><button>Nahradit</button></div></form></details>{{end}}
+{{end}}{{end}}
+<p><a href="/docs">Zpět na doklady</a></p>
+{{end}}{{end}}

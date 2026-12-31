@@ -1,0 +1,16 @@
+configuration:
+  api_url:
+    name: Hub address
+    description: Exactly the same address as HUB_BASE_URL, for example http://192.168.1.10:8480.
+  ca_file:
+    name: Local authority certificate
+    description: Only for a Hub with HTTPS from its own authority. Copy its certificate into the configuration and enter for example /homeassistant/family-hub-ca.crt.
+  node_token:
+    name: Node token
+    description: Token of a node of type applier (queue home, operation apply). Do not use the token of the bridge.
+  deny_keywords:
+    name: Additional forbidden words
+    description: A change that contains them is not applied.
+  auto_apply_entities:
+    name: Entities for automatic apply
+    description: Exact entity_ids that an approved change may control on its own. An empty list means nothing is applied automatically. For a script, scene or group you answer for its content. Enter the same in both apps.

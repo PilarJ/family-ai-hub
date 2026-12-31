@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/assets/{{.Plan.AssetID}}">{{.Plan.Asset}}</a> · {{.Plan.Info}}</p>
+{{if .May}}<form class="card" method="post" action="/plans/{{.Plan.ID}}">
+<input type="hidden" name="version" value="{{.Plan.Version}}">
+<label class="field">Co <input name="work" value="{{.Plan.Work}}" required maxlength="200"></label>
+{{with .Plan.Rule}}
+<input type="hidden" name="was_next_date" value="{{.NextDate}}">
+<label class="field">Konkrétní termín <input type="date" name="next_date" value="{{.NextDate}}"></label>
+<input type="hidden" name="was_every_months" value="{{if .EveryMonths}}{{.EveryMonths}}{{end}}">
+<label class="field">Každých měsíců <input name="every_months" inputmode="numeric" value="{{if .EveryMonths}}{{.EveryMonths}}{{end}}"></label>
+<input type="hidden" name="was_next_km" value="{{if .NextKm}}{{.NextKm}}{{end}}">
+<label class="field">Příště při km <input name="next_km" inputmode="numeric" value="{{if .NextKm}}{{.NextKm}}{{end}}"></label>
+<input type="hidden" name="was_every_km" value="{{if .EveryKm}}{{.EveryKm}}{{end}}">
+<label class="field">Každých km <input name="every_km" inputmode="numeric" value="{{if .EveryKm}}{{.EveryKm}}{{end}}"></label>
+<input type="hidden" name="was_next_hours" value="{{if .NextHours}}{{.NextHours}}{{end}}">
+<label class="field">Příště při motohodinách <input name="next_hours" inputmode="numeric" value="{{if .NextHours}}{{.NextHours}}{{end}}"></label>
+<input type="hidden" name="was_every_hours" value="{{if .EveryHours}}{{.EveryHours}}{{end}}">
+<label class="field">Každých motohodin <input name="every_hours" inputmode="numeric" value="{{if .EveryHours}}{{.EveryHours}}{{end}}"></label>
+<input type="hidden" name="was_lead_days" value="{{if .LeadDays}}{{.LeadDays}}{{end}}">
+<label class="field">Úkol založit dní předem <input name="lead_days" inputmode="numeric" value="{{if .LeadDays}}{{.LeadDays}}{{end}}"></label>
+<input type="hidden" name="was_lead_km" value="{{if .LeadKm}}{{.LeadKm}}{{end}}">
+<label class="field">Úkol založit km předem <input name="lead_km" inputmode="numeric" value="{{if .LeadKm}}{{.LeadKm}}{{end}}"></label>
+{{end}}
+<input type="hidden" name="was_fixed_dates" value="{{.Fixed}}">
+<label class="field">Pevné termíny MM-DD <input name="fixed_dates" value="{{.Fixed}}"></label>
+<label class="check"><input type="checkbox" name="active" value="1"{{if .Plan.Active}} checked{{end}}> <span>Plán platí</span></label>
+<button>Uložit plán</button>
+</form>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/energy/appliances">← Spotřebiče</a></p>
+{{if .Owner}}<form class="card" method="post" action="/energy/appliances/{{.Item.ID}}">
+<input type="hidden" name="version" value="{{.Item.Version}}">
+<label for="name">Název</label><input id="name" name="name" maxlength="100" required value="{{.Item.Title}}">
+<label for="profile">Průběh příkonu (minuty x kW)</label><input id="profile" name="profile" maxlength="500" required value="{{.Profile}}">
+<label for="min_run">Nejkratší doba chodu v minutách</label><input id="min_run" name="min_run" inputmode="numeric" maxlength="4" value="{{if .Item.MinRun}}{{.Item.MinRun}}{{end}}">
+<label for="phase">Fáze</label><select id="phase" name="phase">{{$p := .Item.Phase}}{{range .Phases}}<option value="{{.Value}}"{{if eq .Value $p}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<label class="check"><input type="checkbox" name="archived" value="1"> Už ho nemáme (odebrat ze seznamu)</label>
+<button>Uložit</button>
+</form>{{else}}<p class="card">{{.Item.Title}}: {{.Profile}} (minuty x kW)</p>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,16 @@
+# Added by ./hub while a restore, update or rollback is being verified: the
+# interfaces run without published ports, so nobody can write into data that may
+# still be thrown away, and nothing is sent out of it (reminders, revocations of
+# tokens): a message cannot be taken back with the data.
+services:
+  api:
+    ports: !reset []
+    environment:
+      HUB_SENDERS: "false"
+  work-api:
+    ports: !reset []
+  # The scheduler has to come up before the change is confirmed, and takes no
+  # backup of what may still be thrown away: none is ever due this long.
+  scheduler:
+    environment:
+      HUB_BACKUP_INTERVAL: "4000000000"

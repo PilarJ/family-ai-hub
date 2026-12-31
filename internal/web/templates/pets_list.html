@@ -1,0 +1,18 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+{{range .Items}}<section class="card">
+<h2><a href="/pets/{{.ID}}">{{.Title}}</a></h2>
+<p class="meta">{{.Species}}{{if .ArchivedAt}} · vyřazeno{{end}}</p>
+{{if .Today}}<ul class="plainlist lines">{{range .Today}}<li><div>{{.What}}: {{template "petstate" .}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Dnes zatím žádný záznam.</p>{{end}}
+</section>
+{{else}}<p class="empty">Zatím tu není žádné zvíře.</p>{{end}}
+{{if .May}}<form class="card" method="post" action="/pets">
+<h2>Přidat zvíře</h2>
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Jméno <input name="name" required maxlength="100"></label>
+<label class="field">Druh <input name="species" maxlength="100" placeholder="pes, kočka…"></label>
+<button>Přidat</button>
+</form>{{end}}
+{{end}}{{end}}
+
+{{define "petstate"}}{{if eq .State "done"}}<span class="tone-good">ano – {{.Who}}, {{.When}}</span>{{else if eq .State "skipped"}}<span class="tone-warn">vynecháno{{with .Who}} – {{.}}{{end}}</span>{{else}}<span class="meta">žádný záznam</span>{{end}}{{end}}

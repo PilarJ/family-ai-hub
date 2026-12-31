@@ -1,0 +1,6 @@
+{{define "content"}}{{with .Data.V}}
+<p class="value"><span aria-hidden="true">⭐</span> {{.Balance}}</p>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div>{{.Label}} <span class="meta">{{local .At}} · {{if eq .Kind "earn"}}splněno{{else if eq .Kind "reversal"}}vráceno zpět{{else if eq .Kind "spend"}}odměna{{else}}oprava{{end}} · {{.By}}</span></div><strong>{{if gt .Delta 0}}+{{end}}{{.Delta}}</strong></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím žádné body.</p>{{end}}
+<p><a href="/kids">Zpět na povinnosti</a></p>
+{{end}}{{end}}

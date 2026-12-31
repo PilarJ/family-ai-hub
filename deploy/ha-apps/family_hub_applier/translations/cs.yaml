@@ -1,0 +1,16 @@
+configuration:
+  api_url:
+    name: Adresa Hubu
+    description: Přesně stejná adresa jako HUB_BASE_URL, například http://192.168.1.10:8480.
+  ca_file:
+    name: Certifikát místní autority
+    description: Jen pro Hub s HTTPS z vlastní autority. Zkopírujte její certifikát do konfigurace a zadejte například /homeassistant/family-hub-ca.crt.
+  node_token:
+    name: Token uzlu
+    description: Token uzlu typu applier (fronta home, operace apply). Nepoužívejte token pro bridge.
+  deny_keywords:
+    name: Další zakázaná slova
+    description: Změna, která je obsahuje, se nenasadí.
+  auto_apply_entities:
+    name: Entity pro automatické nasazení
+    description: Přesná entity_id, která smí schválená změna sama ovládat. Prázdný seznam znamená, že se nic nenasazuje automaticky. U skriptu, scény nebo skupiny ručíte za jejich obsah. Zadejte stejně v obou aplikacích.

@@ -1,0 +1,7 @@
+[
+  {"alias": "baterie", "entity_id": "sensor.demo_battery_soc", "label": "Battery charge", "voice_allowed": true, "stale_after": "15m"},
+  {"alias": "spotreba", "entity_id": "sensor.demo_house_power", "label": "House power", "voice_allowed": true, "stale_after": "10m"},
+  {"alias": "teplota_venku", "entity_id": "sensor.demo_outdoor_temperature", "label": "Teplota venku", "unit": "°C", "voice_allowed": true, "stale_after": "30m"},
+  {"alias": "bojler", "entity_id": "switch.demo_bojler", "label": "Hot water", "stale_after": "24h"},
+  {"alias": "dvere", "entity_id": "binary_sensor.demo_front_door", "label": "Front door"}
+]

@@ -1,0 +1,8 @@
+{{define "content"}}
+<p>Zapněte, co chcete doma používat. Vypnutý modul zmizí z nabídky, z upozornění i z nástrojů pro AI. Jeho data zůstanou a po zapnutí se vrátí.</p>
+<form class="card" method="post" action="/settings/modules">
+{{range .Data.V}}<label class="check"><input type="checkbox" name="module" value="{{.Key}}"{{if .On}} checked{{end}}> <span><strong>{{.Name}}</strong>: {{.About}}</span></label>
+{{else}}<p class="empty">Tato verze žádné moduly nemá.</p>{{end}}
+<button>Uložit</button>
+</form>
+{{end}}

@@ -1,0 +1,35 @@
+{{define "content"}}{{with .Data.V}}
+<h2>Moje připojení</h2>
+<ul class="list">{{range .Connections}}<li class="row">
+<div><span class="excerpt">{{seen .ClientName}}{{if .Current}} <span class="tag">toto zařízení</span>{{end}}</span>
+<span class="meta">{{.Label}} · vytvořeno {{local .CreatedAt}} · naposledy {{local .LastUsedAt}}</span></div>
+<a class="button danger" href="/connections/{{.ID}}/revoke">Odvolat<span class="sr"> {{seen .ClientName}}</span></a>
+</li>{{end}}</ul>
+{{if .MCP}}<section class="card">
+<h2>Servery pro AI</h2>
+<p>Vaše účty u cizích služeb, co která AI dostane a objednávky k potvrzení.</p>
+<div class="actions"><a class="button secondary" href="/connections/mcp">Účty a nabídka</a> <a class="button secondary" href="/connections/mcp/confirmations">Potvrzení objednávek</a></div>
+</section>{{end}}
+{{if .CanToken}}<form class="card" method="post" action="/connections/token">
+<h2>Osobní token pro Claude Code</h2>
+<p>Funguje jen v domácí (privátní) síti. Ukážeme ho jednou.</p>
+<label for="name">Název zařízení</label>
+<input id="name" name="name" maxlength="60" required placeholder="např. Mac Studio">
+<button class="secondary">Vytvořit token</button>
+</form>{{end}}
+{{if .HasPassword}}<details><summary>Změnit heslo do Hubu</summary>
+<form method="post" action="/account/password">
+<label for="old_password">Současné heslo</label><input id="old_password" name="password" type="password" autocomplete="current-password" required>
+<label for="new_password">Nové heslo (nejméně 12 znaků)</label><input id="new_password" name="new" type="password" autocomplete="new-password" minlength="12" required>
+<label for="again_password">Nové heslo znovu</label><input id="again_password" name="again" type="password" autocomplete="new-password" minlength="12" required>
+<button class="secondary">Změnit heslo</button>
+</form></details>{{end}}
+<h2>Aplikace a konektory</h2>
+<p class="hint">Ověřeno je jen to, co má záznam o zkoušce. Předplatné mobilní aplikace neznamená, že máte i kredity pro API.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Klient</th><th>Vyzkoušené funkce</th><th>Cena a dostupnost</th></tr></thead>
+<tbody>{{range .Catalogue}}<tr><td data-label="Klient"><strong>{{.Client}}</strong></td>
+<td data-label="Vyzkoušené funkce">{{if .Checks}}<ul class="plainlist">{{range .Checks}}<li>{{.Capability}}{{if .Mode}} ({{.Mode}}){{end}}: <strong>{{.Status}}</strong> <span class="meta">{{.Name}} {{.Version}} {{local .At}}{{if .Note}} · {{.Note}}{{end}}</span></li>{{end}}</ul>{{else}}neověřeno{{end}}</td>
+<td data-label="Cena a dostupnost">{{.Cost}}</td></tr>
+{{end}}</tbody></table></div>
+{{end}}{{end}}

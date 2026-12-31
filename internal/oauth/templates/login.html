@@ -1,0 +1,12 @@
+{{define "content"}}
+<form method="post" action="/oauth/login">
+<input type="hidden" name="return_to" value="{{.Data.ReturnTo}}">
+<p><label for="name">Přihlašovací jméno</label>
+<input id="name" name="name" value="{{.Data.Name}}" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required></p>
+<p><label for="password">Heslo</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required></p>
+<p><button>Přihlásit se</button></p>
+</form>
+{{if .Data.OIDC}}<p><a href="{{.Data.OIDC}}">Přihlásit se přes {{.Data.OIDCName}}</a></p>{{end}}
+<p>Účet se zakládá jen na pozvánku od správce.</p>
+{{end}}

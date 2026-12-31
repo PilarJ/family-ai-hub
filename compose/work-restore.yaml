@@ -1,0 +1,6 @@
+# Added by ./hub only to the command that unpacks a company backup: it needs the
+# room of the scheduler that made it. Normal company migrations keep their limits.
+services:
+  work-migrate:
+    mem_limit: 2g
+    tmpfs: !override ["/tmp:size=1g,mode=1777"]

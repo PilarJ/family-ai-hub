@@ -1,0 +1,47 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .Card}}
+<p class="meta">{{.TypeName}} · množství {{.Quantity}} {{unitName .Unit .Quantity}} · vidí: {{.Visibility}}{{if .ArchivedAt}} · vyřazeno{{end}}</p>
+<p>Kde to je: <strong>{{seen .Where}}</strong></p>
+{{if .Aliases}}<p class="meta">Také: {{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{seen $a}}{{end}}</p>{{end}}
+{{if .Note}}<p>{{seen .Note}}</p>{{end}}
+{{if .AssetID}}<p><a href="/assets/{{.AssetID}}">Karta majetku</a></p>{{end}}
+{{if .LentOn}}<p class="tone-warn">Půjčeno{{with .LentTo}}: {{seen .}}{{end}}{{with .ReturnOn}}, vrátit do {{day .}}{{end}}</p>{{end}}
+
+{{if .Inside}}<section class="card"><h2>Uvnitř ({{len .Inside}})</h2><ul class="plainlist lines">{{range .Inside}}<li><div><a href="/inventory/{{.ID}}">{{seen .Title}}</a> <span class="meta">{{.TypeName}}</span></div></li>{{end}}</ul></section>{{end}}
+{{end}}
+
+<section class="card"><h2>Fotografie</h2>
+{{if .Files}}<ul class="gallery">{{range .Files}}<li>{{if .Preview}}<a href="/files/{{.ID}}"><img src="/files/{{.ID}}/preview" alt="{{seen .Filename}}" loading="lazy"></a>{{else}}<a href="/files/{{.ID}}">{{seen .Filename}}</a>{{end}}
+{{if $v.May}}<form method="post" action="/files/{{.ID}}/delete"><button class="link">Odstranit<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné.</p>{{end}}
+{{if .May}}<form method="post" action="/records/{{.Card.ID}}/files" enctype="multipart/form-data">{{requestKey}}
+<input type="hidden" name="role" value="photo">
+<label class="field">Vyfotit nebo vybrat <input type="file" name="file" accept="image/jpeg,image/png,image/gif" capture="environment" required></label>
+<div class="actions"><button class="secondary">Nahrát</button></div></form>{{end}}
+</section>
+
+{{if .May}}<form class="card" method="post" action="/inventory/{{.Card.ID}}/move">{{requestKey}}
+<h2>Přesunout</h2>
+<label class="field">Kam <select name="to" required><option value="">vyberte</option>{{range .Places}}<option value="{{.ID}}">{{seen .Title}} ({{seen .Where}})</option>{{end}}</select></label>
+<button>Přesunout</button></form>
+{{if .Card.LentOn}}<form class="card" method="post" action="/inventory/{{.Card.ID}}/return">{{requestKey}}<input type="hidden" name="version" value="{{.Card.Version}}"><h2>Zápůjčka</h2><button>Vrátilo se</button></form>
+{{else if or (eq .Card.Type "thing") (eq .Card.Type "box")}}<form class="card" method="post" action="/inventory/{{.Card.ID}}/lend">{{requestKey}}
+<h2>Půjčit</h2>
+<label class="field">Komu <input name="to" required maxlength="200"></label>
+<label class="field">Vrátit do <input type="date" name="return_on" min="{{.Today}}"></label>
+<button>Zapsat zápůjčku</button></form>{{end}}{{end}}
+
+{{if .Card.Moves}}<section class="card"><h2>Přesuny</h2><ul class="plainlist lines">{{range .Card.Moves}}<li><div>{{day .At}} · {{seen .Who}}: {{with .From}}{{seen .}}{{else}}—{{end}} → {{with .To}}{{seen .}}{{else}}—{{end}}</div></li>{{end}}</ul></section>{{end}}
+{{if .Card.Loans}}<section class="card"><h2>Zápůjčky</h2><ul class="plainlist lines">{{range .Card.Loans}}<li><div>{{seen .LentTo}}: {{day .LentOn}}{{with .ReturnedOn}} – vráceno {{day .}}{{else}} – dosud nevráceno{{end}}</div></li>{{end}}</ul></section>{{end}}
+
+{{if .May}}{{with .Card}}<details><summary>Upravit</summary><form method="post" action="/inventory/{{.ID}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Název <input name="name" required maxlength="200" value="{{.Title}}"></label>
+<label class="field">Další názvy <input name="aliases" value="{{range $i, $a := .Aliases}}{{if $i}}, {{end}}{{$a}}{{end}}"></label>
+<label class="field">Množství <input name="quantity" inputmode="numeric" value="{{.Quantity}}"></label>
+<label class="field">Jednotka <input name="unit" maxlength="20" value="{{unitName .Unit .Quantity}}"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="2000">
+{{.Note}}</textarea></label>
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if .Quiet}} checked{{end}}> Neukazovat na panelu ani hlasem</label>
+<label class="check"><input type="checkbox" name="archived" value="1"{{if .ArchivedAt}} checked{{end}}> Vyřazeno</label>
+<div class="actions"><button>Uložit</button></div></form></details>{{end}}{{end}}
+<p><a href="/inventory">Zpět na inventář</a></p>
+{{end}}{{end}}

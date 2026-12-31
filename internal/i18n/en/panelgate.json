@@ -1,0 +1,9 @@
+{
+ "neplatná adresa Hubu %q": "invalid Hub address %q",
+ "Chybí token panelu.": "The dashboard token is missing.",
+ "Požadavek je příliš velký.": "The request is too large.",
+ "Požadavek nejde přečíst.": "The request cannot be read.",
+ "Brána je přetížená, zkuste to za chvíli.": "The gate is overloaded, try again in a moment.",
+ "Hub teď neodpovídá.": "The Hub is not responding now.",
+ "Nenalezeno.": "Not found."
+}

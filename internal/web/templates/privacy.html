@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card"><h2>Co kdo vidí</h2>
+<p>Soukromé poznámky vidíte v aplikaci jen vy. Správce domácnosti ani správce instalace je v Hubu neotevře.</p>
+<p>Kdo ale spravuje počítač, na kterém Hub běží, se technicky může dostat k databázi a zálohám. To aplikace zabránit nedokáže.</p></section>
+{{if .Spaces}}<h2>Zpracování v cloudu</h2>
+<p>Bez souhlasu dostane úkoly z prostoru jen místní zpracování.</p>
+<ul class="list">{{range .Spaces}}<li class="row">
+<div><span class="excerpt">{{.Name}}</span><span class="meta">{{if .Consent}}<span class="tag warn">cloud povolen</span>{{else}}<span class="tag">jen místně</span>{{end}}</span></div>
+<form method="post" action="/privacy/consent"><input type="hidden" name="space" value="{{.Slug}}">
+<input type="hidden" name="consent" value="{{if .Consent}}0{{else}}1{{end}}">
+<button class="secondary">{{if .Consent}}Odvolat souhlas{{else}}Povolit cloud{{end}}<span class="sr"> pro {{.Name}}</span></button></form>
+</li>{{end}}</ul>{{end}}
+<p><a class="button secondary" href="/audit">Moje aktivita</a></p>
+{{end}}{{end}}

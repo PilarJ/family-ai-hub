@@ -1,0 +1,27 @@
+# Answers for: ./hub install --prod --answers FILE
+# KEY=VALUE, no quotes. An empty value means the default (on a repeated run the current setting).
+# The file may contain secrets: chmod 600, delete after use.
+BIND=127.0.0.1
+PORT=8470
+# Required only when BIND is not a loopback address (TLS is then mandatory).
+HOSTNAME=
+# Own certificate; empty = the current one, or a local CA when there is none yet.
+# "ca" switches to the local CA, "keep" keeps the current certificate.
+TLS_CERT=
+TLS_KEY=
+TIMEZONE=Europe/Prague
+ISSUER=local
+OIDC_CLIENT_ID=
+OIDC_CLIENT_SECRET=
+OIDC_NAME=
+OWNER_NAME=
+OWNER_DISPLAY=
+HA_URL=
+# Prefer a file over writing the token here.
+HA_TOKEN_FILE=
+# Empty = inside the environment directory; move a copy off this computer.
+RECOVERY_KEY=
+REMOTE=no
+# Updates from the browser: a small helper registered with launchd or systemd
+# of this user. Empty = yes for a new installation, later the current state.
+UPDATE_AGENT=yes

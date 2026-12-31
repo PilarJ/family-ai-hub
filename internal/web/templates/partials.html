@@ -1,0 +1,82 @@
+{{define "nav"}}{{if .Data.Menu}}<nav aria-label="Hlavní">
+{{range .Data.Menu}}<a href="{{.Href}}" {{if eq $.Nav .Key}}aria-current="page"{{end}}>{{.Label}}</a>
+{{end}}</nav>{{end}}
+{{with .Data.Search}}<form id="najit" class="find" method="post" action="/search" role="search">
+<label class="sr" for="najit-q">Hledat v poznámkách a úkolech</label>
+<input id="najit-q" name="q" type="search" value="{{.Query}}" placeholder="Hledat v Hubu" autocomplete="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="najit-list">
+<button class="secondary">Hledat</button>
+<div class="found" hidden>
+<ul id="najit-list" role="listbox" aria-label="Nalezené poznámky a úkoly"></ul>
+<p role="status" class="hint"></p>
+{{if .CanSave}}<button type="button" class="secondary" data-save>Uložit jako soukromou poznámku</button>{{end}}
+</div>
+</form>{{end}}{{end}}
+
+{{define "diff"}}<pre class="diff" tabindex="0" aria-label="Změny po řádcích">{{range .}}<span class="{{.Class}}">{{.Text}}
+</span>{{end}}</pre>{{end}}
+
+{{define "events"}}{{if .}}<div class="scroll"><table class="stack">
+<thead><tr><th>Kdy</th><th>Operace</th><th>Objekt</th><th>Výsledek</th><th>Kdo</th></tr></thead>
+<tbody>{{range .}}<tr><td data-label="Kdy">{{local .At}}</td><td data-label="Operace">{{.Operation}}</td><td data-label="Objekt">{{.ObjectType}} <code>{{.ObjectID}}</code></td><td data-label="Výsledek">{{.Outcome}}</td><td data-label="Kdo"><code>{{.PrincipalID}}</code></td></tr>
+{{end}}</tbody></table></div>{{else}}<p class="empty">Zatím tu nic není.</p>{{end}}{{end}}
+
+{{define "state"}}{{$s := printf "%s" .}}<span class="tag {{stateTone $s}}">{{stateLabel $s}}</span>{{end}}
+{{define "signin"}}{{if and .External (not .Recent)}}<p class="notice">Přihlašujete se externím účtem, tuto změnu proto potvrzuje čerstvé přihlášení (platí 5 minut). <a href="{{.Reauth}}">Přihlásit se znovu</a></p>
+{{if .TriedAgain}}<p class="error" role="alert">Poskytovatel přihlášení nepotvrdil, že jste se právě přihlásili (neposílá čas přihlášení, <code>auth_time</code>, nebo posílá starý). {{if .Command}}U takového poskytovatele použijte v terminálu příkaz <code>{{.Command}}</code>.{{else}}U takového poskytovatele tuto změnu provést nejde.{{end}}</p>{{end}}{{end}}{{end}}
+
+{{define "password"}}{{if not .External}}<label class="field">Vaše heslo do Hubu
+<input name="password" type="password" autocomplete="current-password" required></label>{{end}}{{end}}
+{{define "reach"}}{{if .}}<div class="notice">
+<p>Potvrdit jde jen na počítači, kde Hub běží: z telefonu ani z jiného počítače se tato stránka teď neotevře.</p>
+<details><summary>Zpřístupnění v domácí síti</summary>
+<p>Na počítači s Hubem spusťte znovu <code>./hub install --prod</code>. Na otázku, na jaké adrese má Hub naslouchat, zadejte adresu tohoto počítače v domácí síti; průvodce pak nastaví i šifrované spojení. Podrobnosti jsou v dokumentaci <code>docs/operations.md</code>, oddíl „Zpřístupnění v domácí síti“. Hub tuto volbu sám nezmění.</p>
+</details></div>{{else}}<p class="hint">Potvrzovat jde jen v domácí síti, z internetu ne.</p>{{end}}{{end}}
+
+{{define "lost"}}{{range .}}<p class="error" role="alert">Tajné údaje aplikace <strong>{{seen .Name}}</strong> nejde přečíst (změnil se klíč Hubu). <a href="/settings/mcp/{{.ID}}/app">Zadejte je všechny znovu</a>.</p>{{end}}{{end}}
+
+{{define "unrevoked"}}{{range .}}<p class="error" role="alert">U serveru <strong>{{seen .Server}}</strong>{{if .Member}} (účet: {{seen .Member}}){{end}} se Hubu nepodařilo zrušit přístup. Ten přístup zrušte přímo u služby.</p>{{end}}{{end}}
+
+{{define "quickadd"}}<form method="post" action="/todos" aria-label="Rychle přidat úkol">
+<input type="hidden" name="key" value="{{.Key}}">
+<label for="q-title">Nový úkol</label>
+<input id="q-title" name="title" maxlength="300" required autocomplete="off" placeholder="Co je potřeba udělat">
+<div class="two">
+<label class="field">Den <input type="date" name="date"></label>
+<label class="field">Čas <input type="time" name="time"></label>
+<label class="field">Kdo ho uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Upozornit <select name="remind_before">
+<option value="">v daný čas</option><option value="15">15 minut předem</option><option value="60">hodinu předem</option><option value="1440">den předem</option></select></label>
+</div>
+<p class="hint">Jen čas znamená dnes. Upozornění potřebuje čas.</p>
+<div class="actions"><button>Přidat</button> <a class="button secondary" href="/todos/new">Podrobné zadání</a></div>
+</form>{{end}}
+
+{{define "repeat"}}{{$f := .}}
+<label class="field">Jak často <select name="freq">
+<option value="">{{if .ID}}beze změny{{else}}neopakovat{{end}}</option>
+<option value="daily"{{if $f.Has "freq" "daily"}} selected{{end}}>každý den</option>
+<option value="weekly"{{if $f.Has "freq" "weekly"}} selected{{end}}>každý týden</option>
+<option value="monthly"{{if $f.Has "freq" "monthly"}} selected{{end}}>každý měsíc</option>
+<option value="yearly"{{if $f.Has "freq" "yearly"}} selected{{end}}>každý rok</option>
+<option value="after_done"{{if $f.Has "freq" "after_done"}} selected{{end}}>za nějakou dobu po splnění</option>
+</select></label>
+<label class="field">Každý kolikátý (den, týden, měsíc, rok) <input type="number" name="interval" min="1" max="1000" inputmode="numeric" value="{{.F.Get "interval"}}"></label>
+<fieldset><legend>Dny v týdnu (u týdenního)</legend>
+{{range .Weekdays}}<label class="check"><input type="checkbox" name="weekdays" value="{{.Value}}"{{if $f.Has "weekdays" .Value}} checked{{end}}> {{.Label}}</label>{{end}}
+<label class="field">Jen v týdnech <select name="week_parity"><option value="">všech</option>
+<option value="even"{{if $f.Has "week_parity" "even"}} selected{{end}}>sudých</option><option value="odd"{{if $f.Has "week_parity" "odd"}} selected{{end}}>lichých</option></select></label>
+</fieldset>
+<label class="field">Dny v měsíci (u měsíčního; 1, 15, -1 je poslední) <input name="month_days" value="{{.F.Get "month_days"}}"></label>
+<label class="field">Data v roce (u ročního; například 1. 4., 1. 11.) <input name="year_dates" value="{{.F.Get "year_dates"}}"></label>
+<div class="two">
+<label class="field">Konec: poslední den <input type="date" name="until" value="{{.F.Get "until"}}"></label>
+<label class="field">Nebo počet opakování <input type="number" name="count" min="1" max="10000" inputmode="numeric" value="{{.F.Get "count"}}"></label>
+</div>
+<fieldset><legend>Po splnění (jen u poslední volby)</legend>
+<label class="field">Za <input type="number" name="after_n" min="1" max="10000" inputmode="numeric" value="{{.F.Get "after_n"}}"></label>
+<label class="field">Jednotka <select name="after_unit">
+<option value="days">dní</option><option value="weeks"{{if $f.Has "after_unit" "weeks"}} selected{{end}}>týdnů</option>
+<option value="months"{{if $f.Has "after_unit" "months"}} selected{{end}}>měsíců</option><option value="years"{{if $f.Has "after_unit" "years"}} selected{{end}}>roků</option></select></label>
+</fieldset>
+{{end}}
+{{define "ingredients_hint"}}<p class="hint">Za surovinu můžete napsat svislou čáru | a co z hlídaných látek obsahuje, například <code>200 g mouky | lepek</code>. Když surovina nic z toho neobsahuje, napište pomlčku: <code>sůl | -</code>. Když to nevíte, čáru vynechte (<code>2 vejce</code>) a složení zůstane neznámé.</p>{{end}}

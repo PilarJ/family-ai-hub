@@ -1,0 +1,4 @@
+{{define "content"}}{{range .Data.V}}
+<h2>{{.Title}}</h2>
+<ul class="list">{{range .Links}}<li><a href="{{.Href}}">{{.Label}}</a></li>{{end}}</ul>
+{{end}}{{end}}

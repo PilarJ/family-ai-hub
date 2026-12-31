@@ -1,0 +1,9 @@
+{{define "content"}}{{with .Data.V}}
+<blockquote class="quote">{{seen .M.Text}}</blockquote>
+<div class="notice"><p>Poznámka i přílohy zmizí z Hubu a z vyhledávání hned.</p>
+<p>Smazání <strong>nevymaže starší zálohy</strong> ani odpovědi, které už aplikace (ChatGPT, Claude a další) uložily do historie svých chatů.</p></div>
+<form method="post" action="{{.Path}}/delete">
+<input type="hidden" name="version" value="{{.M.Version}}">
+<div class="actions"><button class="danger">Ano, smazat</button> <a class="button secondary" href="{{.Path}}">Nechat být</a></div>
+</form>
+{{end}}{{end}}

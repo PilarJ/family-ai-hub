@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Copy to ~/Library/LaunchAgents/ on the watching Mac, replace USER and the
+     address, then: launchctl bootstrap gui/$(id -u) <file> -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>cz.familyhub.watchdog</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/USER/hub-watchdog/hub-watchdog.sh</string>
+		<string>--url</string>
+		<string>https://hub.example.lan:8470/readyz</string>
+		<string>--cacert</string>
+		<string>/Users/USER/hub-watchdog/ca.crt</string>
+		<string>--webhook-file</string>
+		<string>/Users/USER/hub-watchdog/webhook</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>60</integer>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>/Users/USER/hub-watchdog/watchdog.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/USER/hub-watchdog/watchdog.log</string>
+</dict>
+</plist>

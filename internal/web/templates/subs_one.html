@@ -1,0 +1,57 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .S}}
+<p>{{$v.Money .Amount .Currency}} {{.PeriodText}} <span class="tag">{{$v.CategoryName .Category}}</span>
+{{if eq .Status "paused"}}<span class="tag warn">Pozastaveno</span>{{end}}{{if eq .Status "ended"}}<span class="tag">Ukončeno</span>{{end}}</p>
+<ul class="plainlist">
+<li>Spravuje: {{seen .Owner}} · vidí: {{.Visibility}}</li>
+{{if .NextPayment}}<li>Další platba: {{$v.Day .NextPayment}}{{if not .AutoRenew}} (platí se ručně){{end}}</li>{{end}}
+{{if .InTrial}}<li>Zkušební období do {{$v.Day .TrialEnd}}</li>{{end}}
+{{if .CancelBy}}<li>Zrušit nejpozději {{$v.Day .CancelBy}}</li>{{end}}
+{{if .EndsOn}}<li>Konec: {{$v.Day .EndsOn}}</li>{{end}}
+{{if .URL}}<li><a href="{{.URL}}" rel="noreferrer noopener">Správa služby</a></li>{{end}}
+{{if .Note}}<li>{{seen .Note}}</li>{{end}}
+</ul>
+{{end}}
+{{if .Next}}<h2>Nejbližší platby</h2><ul class="plainlist">{{range .Next}}<li>{{$v.Date .Date}}: {{$v.Money .Amount .Currency}}</li>{{end}}</ul>{{end}}
+<h2>Ceny</h2><ul class="plainlist">{{range .S.Prices}}<li>{{if .From}}od {{$v.Day .From}}{{else}}od začátku{{end}}: {{$v.Money .Amount .Currency}}</li>{{end}}</ul>
+
+{{if .S.Writable}}
+<details><summary>Změnit cenu</summary><form method="post" action="/subs/{{.S.ID}}/price">
+<input type="hidden" name="version" value="{{.S.Version}}">
+<label class="field">Nová částka ({{.S.Currency}}) <input name="amount" required inputmode="decimal"></label>
+<label class="field">Platí od <input type="date" name="from" required></label>
+<div class="actions"><button>Změnit cenu</button></div></form></details>
+
+<details><summary>Upravit údaje</summary><form method="post" action="/subs/{{.S.ID}}">
+<input type="hidden" name="version" value="{{.S.Version}}">
+<label class="field">Služba <input name="service" required maxlength="300" value="{{.S.Title}}"></label>
+<label class="field">Jak často <select name="period">{{range .Periods}}<option value="{{.Key}}"{{if eq .Key $v.S.Period}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<input type="hidden" name="next_payment_was" value="{{with .S.NextPayment}}{{.}}{{end}}">
+<label class="field">Nejbližší platba <input type="date" name="next_payment" value="{{with .S.NextPayment}}{{.}}{{end}}"></label>
+<label class="field">Druh <select name="category">{{range .Categories}}<option value="{{.Key}}"{{if eq .Key $v.S.Category}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<input type="hidden" name="owner_was" value="{{range .People}}{{if eq .ID $v.S.OwnerID}}{{.Name}}{{end}}{{end}}">
+<label class="field">Spravuje <select name="owner">{{if not .OwnerListed}}<option value="">beze změny ({{.S.Owner}})</option>{{end}}{{range .People}}<option value="{{.Name}}"{{if eq .ID $v.S.OwnerID}} selected{{end}}>{{.Display}}</option>{{end}}</select></label>
+<label class="check"><input type="checkbox" name="auto_renew" value="1"{{if .S.AutoRenew}} checked{{end}}> Obnovuje se samo</label>
+<label class="field">Zkušební období do <input type="date" name="trial_end" value="{{with .S.TrialEnd}}{{.}}{{end}}"></label>
+<input type="hidden" name="cancel_by_was" value="{{with .S.CancelBy}}{{.}}{{end}}">
+<label class="field">Poslední den pro zrušení <input type="date" name="cancel_by" value="{{with .S.CancelBy}}{{.}}{{end}}"></label>
+{{if not .S.CancelBy}}{{with .S.CancelLead}}<p class="hint">Poslední den pro zrušení zůstává uložený, jen teď není žádná platba, ke které ho spočítat. Počet dní před platbou: {{.}}</p>
+<label class="check"><input type="checkbox" name="cancel_off" value="1"> Poslední den pro zrušení už nehlídat</label>{{end}}{{end}}
+<label class="field">Upozornit dní předem <input type="number" name="remind_days" min="0" max="365" value="{{.S.RemindDays}}"></label>
+<label class="field">Odkaz na správu <input type="url" name="manage_url" maxlength="500" value="{{.S.URL}}"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="2000">
+{{.S.Note}}</textarea></label>
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if .S.Quiet}} checked{{end}}> Neukazovat na panelu ani hlasem</label>
+<div class="actions"><button>Uložit</button></div></form></details>
+
+<h2>Stav</h2>
+{{if eq .S.Status "active"}}<form method="post" action="/subs/{{.S.ID}}/pause"><input type="hidden" name="version" value="{{.S.Version}}">
+<label class="field">Pozastavit od <input type="date" name="on"></label><div class="actions"><button class="secondary">Pozastavit</button></div></form>{{end}}
+{{if or (eq .S.Status "paused") .S.EndsOn}}<form method="post" action="/subs/{{.S.ID}}/resume"><input type="hidden" name="version" value="{{.S.Version}}">
+<div class="actions"><button class="secondary">Obnovit</button></div></form>{{end}}
+{{if not .S.EndsOn}}<form method="post" action="/subs/{{.S.ID}}/end"><input type="hidden" name="version" value="{{.S.Version}}">
+<label class="field">Už se neplatí od <input type="date" name="on"></label>
+<p class="hint">Službu u poskytovatele zrušte sami; Hub to neudělá.</p>
+<div class="actions"><button class="danger">Ukončit</button></div></form>{{end}}
+{{end}}
+<p><a href="/subs">Zpět na předplatná</a></p>
+{{end}}{{end}}

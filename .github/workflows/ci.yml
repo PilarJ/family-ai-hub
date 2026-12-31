@@ -1,0 +1,102 @@
+name: ci
+
+# Runs on our own hardware, so only people with write access may trigger it:
+# pushes to any branch and manual runs. Never add pull_request here.
+# Tags are tested by release.yml, which calls this workflow.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: [self-hosted, srv]
+    timeout-minutes: 30
+    env:
+      GO_IMAGE: golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa
+      PG_IMAGE: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+      NAME: familyhub-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      # One directory for every run, so sources do not pile up on the runner.
+      SRC: src
+    steps:
+      # No third-party actions: a plain fetch of exactly the tested commit.
+      - name: Fetch sources
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q "$SRC"
+          # The credential goes to git through the environment of this one
+          # command, never as an argument visible in the process list. printf is
+          # a shell builtin and base64 reads stdin.
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C "$SRC" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C "$SRC" checkout -q -f FETCH_HEAD
+          # Drop everything the previous run left behind.
+          git -C "$SRC" clean -q -ffdx
+
+      - name: Start PostgreSQL
+        run: |
+          # The image trusts every connection from 127.0.0.1 by default; a test
+          # needs a wrong password to be refused.
+          docker run --rm -d --name "$NAME-pg" -e POSTGRES_PASSWORD=ci \
+            -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 "$PG_IMAGE"
+          for i in $(seq 60); do
+            docker exec "$NAME-pg" pg_isready -h 127.0.0.1 -U postgres && exit 0
+            sleep 1
+          done
+          exit 1
+
+      # Sources are copied, not mounted: the runner may talk to a Docker daemon
+      # that does not see its workspace.
+      - name: Format, vet, test, race, cross build
+        run: |
+          # --init reaps orphans; without it a killed process stays a zombie.
+          docker create --rm --init --name "$NAME-go" --network "container:$NAME-pg" -w /src \
+            -e HUB_TEST_DATABASE_URL=postgres://postgres:ci@127.0.0.1:5432/postgres \
+            -e HUB_TEST_REQUIRE_DB=1 "$GO_IMAGE" sh -ec '
+              apk add --no-cache bash git gcc musl-dev postgresql18-client python3 curl >/dev/null
+              unformatted=$(gofmt -l cmd internal)
+              [ -z "$unformatted" ] || { echo "gofmt: $unformatted"; exit 1; }
+              go vet ./...
+              go test ./...
+              CGO_ENABLED=1 go test -race ./...
+              # Alone: with the other packages running the times say nothing.
+              HUB_TEST_PERF=1 go test -count=1 -p 1 -v -run Performance ./internal/memory ./internal/search
+              for t in linux/arm64 linux/amd64 darwin/arm64; do
+                CGO_ENABLED=0 GOOS=${t%/*} GOARCH=${t#*/} go build -o /dev/null ./cmd/...
+              done
+              # Here with PostgreSQL, so that the restore test is not skipped.
+              adduser -D ci && chown -R ci /src
+              su ci -c "bash scripts/hub-test.sh && bash scripts/publish-check-test.sh"'
+          docker cp "$SRC/." "$NAME-go":/src
+          docker start -a "$NAME-go"
+
+      - name: Shell scripts
+        run: |
+          cd "$SRC"
+          bash -n hub scripts/*.sh scripts/hub.d/*.sh
+          sh -n compose/backup.sh
+          bash scripts/hub-test.sh
+          if command -v shellcheck >/dev/null; then
+            shellcheck -x -S warning hub scripts/*.sh scripts/hub.d/*.sh compose/backup.sh
+          else
+            echo "::notice::shellcheck is not installed on this runner"
+          fi
+
+      - name: Build image
+        run: docker build --target hub "$SRC"
+
+      - name: Stop containers
+        if: always()
+        run: docker rm -f "$NAME-go" "$NAME-pg" 2>/dev/null || true

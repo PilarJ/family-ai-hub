@@ -1,0 +1,51 @@
+# Hits of scripts/publish-check.sh that are accepted, one by one. Columns
+# separated by a tab: path, kind, SHA-256 of the exact matched string, reason.
+# An entry holds for that path (now and in history) and that exact string only.
+# Add a line only after you have seen the value and know it is made up; the
+# check prints the hash of every finding. Never write a value into this file.
+.github/workflows/ci.yml	url-password	0e90602e262b082a2b7bc1b3c372cfda43857280a7d483b27658998b446917ae	password of the throwaway PostgreSQL container of CI
+CONTRIBUTING.md	url-password	cc4254e8e61015e01f041677c928baecbb0ad665d10d1fcbdc21fba05d344040	password of the local development database in the instructions
+cmd/hubd/cmd_migrate_work_test.go	url-password	dce676f6d958936aa07954056082fa4ff3953bd6a5bf3b8774a002f920939060	made-up credentials in a test case
+cmd/hubd/cmd_serve_home_test.go	gitleaks:generic-api-key	2cf5e6ec387461b4bf954f587ad4d957753fcbc48bf892b5e49996b90cf3b476	made-up key, password or token of a test
+cmd/hubd/cmd_serve_home_test.go	gitleaks:generic-api-key	3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9	made-up key, password or token of a test
+cmd/hubd/cmd_serve_test.go	gitleaks:generic-api-key	2cf5e6ec387461b4bf954f587ad4d957753fcbc48bf892b5e49996b90cf3b476	made-up key, password or token of a test
+cmd/hubd/cmd_serve_test.go	gitleaks:generic-api-key	3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9	made-up key, password or token of a test
+cmd/hubd/confirm_test.go	gitleaks:generic-api-key	2cf5e6ec387461b4bf954f587ad4d957753fcbc48bf892b5e49996b90cf3b476	made-up key, password or token of a test
+cmd/hubd/confirm_test.go	gitleaks:generic-api-key	3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9	made-up key, password or token of a test
+cmd/hubd/confirm_test.go	gitleaks:generic-api-key	f8486490ce231073cf4663bbbcb2cb18e65602f464509dc3cc994fe006c24343	made-up key, password or token of a test
+cmd/hubd/gateway_e2e_test.go	gitleaks:generic-api-key	2cf5e6ec387461b4bf954f587ad4d957753fcbc48bf892b5e49996b90cf3b476	made-up key, password or token of a test
+cmd/hubd/gateway_e2e_test.go	gitleaks:generic-api-key	3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9	made-up key, password or token of a test
+cmd/hubd/search_web_test.go	gitleaks:generic-api-key	2cf5e6ec387461b4bf954f587ad4d957753fcbc48bf892b5e49996b90cf3b476	made-up key, password or token of a test
+cmd/hubd/search_web_test.go	gitleaks:generic-api-key	3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9	made-up key, password or token of a test
+cmd/hubd/search_web_test.go	gitleaks:generic-api-key	f8486490ce231073cf4663bbbcb2cb18e65602f464509dc3cc994fe006c24343	made-up key, password or token of a test
+cmd/hubtest/approval_test.go	gitleaks:generic-api-key	6c3a8a4646469342e5aa09d6c9b9054c1af105ba72880391fe5492c89dcd2398	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	1d0669b24cde94d0dd90b3c3978553d56d02a1c022dac8763a4cd1276c2c283f	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	66e916f2915bff8c99812402ca70e4f408ca049ac4ac1832e0610c5c3000c118	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	8c00c5f6566cb1341437d92f6c28ca47f13d4e99fe81f907a54521f4750309bf	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	cc9b3d58b5cdcc56d819ad579eba45ff3b99d5b70debbd92bbbd8c95f2ca7ebd	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	ebf3720f320a5e49268316b18b503721edffcd551e814003b4ad80471a7e40df	made-up key, password or token of a test
+cmd/hubtest/needles_test.go	gitleaks:generic-api-key	ef6a0cc443db10135be8312d2f0849832f61a8dac0dc99c072290ade2d926bc4	made-up key, password or token of a test
+cmd/hubtest/webadmin.go	gitleaks:generic-api-key	da5e8a6ded5c1f1bebe50b5b02ecbf152642bdf4d6cf021e07a0469e0a3e3f63	made-up key, password or token of a test
+cmd/hubtest/webupdate.go	gitleaks:generic-api-key	da5e8a6ded5c1f1bebe50b5b02ecbf152642bdf4d6cf021e07a0469e0a3e3f63	made-up key, password or token of a test
+deploy/ha-integration/tests/test_entities.py	url-password	06a911334372457d66f7109c8a0654c65ca792e5461d9f7b356a521f66bb23d7	made-up credentials in a test case
+deploy/studio/studio.example.json	home-path	f5dd58610053e6270177f71eeb80d0d3566191ceb1ffd1d1a6d0e4bfef2951fd	placeholder user name in documentation or an example file
+deploy/watchdog/examples/cz.familyhub.watchdog.plist	home-path	2d40771a5d398bc34a7bbffd334360147eea1f829c48f82e32546e44b6dd7807	placeholder user name in documentation or an example file
+deploy/watchdog/examples/family-hub-watchdog.service	home-path	802a99ff525d8e8db4c7aa38c0dfe3fdeb8988424b21a95c5034dc82bcbdf6c3	placeholder user name in documentation or an example file
+internal/apps/apps_test.go	url-password	078a2b96d79798c0e00e290099dbfbd98f0a57a5cd24078c2b16ee2c9e495da8	made-up credentials in a test case
+internal/apps/apps_test.go	url-password	337d7eb9b7713e45a4a1b896be3dfcea90ad92ea12b745943b0314800b0da76a	made-up credentials in a test case
+internal/calendar/calsync/astra5_exception_test.go	email	13d015f158b19d98327fcce7c436cb28bb3b0edb1deb53b1629f18cfcc8751c1	identifier of a made-up event in the form Google uses
+internal/calendar/calsync/astra5_reminder_test.go	email	13d015f158b19d98327fcce7c436cb28bb3b0edb1deb53b1629f18cfcc8751c1	identifier of a made-up event in the form Google uses
+internal/home/catalog_test.go	url-password	73ae5fca6b141eedd1d1aeabe70cbc103f19f8704d9a4344f43da68d75a0e2d0	made-up credentials in a test case
+internal/oauth/oauth_test.go	gitleaks:generic-api-key	da5e8a6ded5c1f1bebe50b5b02ecbf152642bdf4d6cf021e07a0469e0a3e3f63	made-up key, password or token of a test
+internal/release/release_test.go	url-password	659db4c7d1485c2ae6de65fb4e7f9a0d83b18cad6f46b7858b54670637bcccec	made-up credentials in a test case
+internal/tasks/approval_test.go	url-password	c208e72645c41638d3dc1ed5df1931b95a6df370def7ee650e93009fdada3cb7	made-up secret that the secret guard must catch
+internal/tasks/guard_test.go	gitleaks:generic-api-key	9f9f5111f7b27a781f1f1ddde5ebc2dd2b796bfc7365c9c28b548e564176929f	made-up secret that the secret guard must catch
+internal/tasks/guard_test.go	gitleaks:generic-api-key	b4f03e728efe17e95b5c128234b0b8c4f7d277816885fe9e73fec0b0bf5054d0	made-up secret that the secret guard must catch
+internal/tasks/guard_test.go	gitleaks:generic-api-key	bde81e9384b7848e57951ec32c7344459233235bfa519d7396ae3406014a06f4	made-up secret that the secret guard must catch
+internal/tasks/guard_test.go	token	03aafb028d538b06c4341bf8cf2a692a3c6d1f36e34e0e0b376f407c6117a246	made-up secret that the secret guard must catch
+internal/web/settings_test.go	gitleaks:generic-api-key	da5e8a6ded5c1f1bebe50b5b02ecbf152642bdf4d6cf021e07a0469e0a3e3f63	made-up key, password or token of a test
+internal/web/settings_test.go	url-password	f6cf7de6be2a4a615d223c388cb44e250b15431129b3e1ab29db962fd1a9124c	made-up credentials in a test case
+internal/web/updates_test.go	gitleaks:generic-api-key	da5e8a6ded5c1f1bebe50b5b02ecbf152642bdf4d6cf021e07a0469e0a3e3f63	made-up key, password or token of a test
+internal/work/work_test.go	url-password	e3536b7f862ed9dfe04f1bbf44bb8ca217b98470af92027d1dc254749da3616d	made-up credentials in a test case
+internal/work/worker_test.go	gitleaks:generic-api-key	cb7a6e2996904f8ad5e8c5dceeca523e947b73b583177b8220974fbf198ecdbc	made-up key, password or token of a test
+scripts/hub-test.sh	url-password	6e1caa66ae03deb015549227a90776cf20e0db0e585d8392e3c1fc14b99f14a8	form of a URL in a comment, no values

@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data.V}}
+<p class="error" role="alert">Poznámku mezitím někdo upravil. Vaše změna zatím uložená není.</p>
+<div class="two">
+<section><h2>Uložená verze {{.Current.Version}}</h2><blockquote class="quote">{{seen .Current.Text}}</blockquote></section>
+<section><h2>Vaše verze</h2>
+<form method="post" action="{{.Path}}">
+<input type="hidden" name="version" value="{{.Current.Version}}">
+<label for="text">Upravte a sloučte</label>
+<textarea id="text" name="text" rows="8" maxlength="8000" required>
+{{.Mine}}</textarea>
+<div class="actions"><button>Uložit mou verzi</button> <a class="button secondary" href="{{.Path}}">Nechat uloženou</a></div>
+</form></section>
+</div>
+{{end}}{{end}}

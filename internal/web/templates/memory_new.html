@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data.V}}
+<form class="card" method="post" action="/memories">
+<label for="text">Text poznámky</label>
+<textarea id="text" name="text" rows="6" maxlength="8000" required>
+{{.Text}}</textarea>
+<label for="space">Kam uložit</label>
+<select id="space" name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select>
+<p class="hint">Výchozí je soukromý prostor. U ostatních před uložením ukážeme, kdo poznámku uvidí.</p>
+{{if .CanVoice}}<label class="check"><input type="checkbox" name="voice" value="1"> Smí se přečíst hlasem (jen rodinný prostor)</label>{{end}}
+<button>Pokračovat</button>
+</form>
+<p><a href="/memories">Zpět bez uložení</a></p>
+{{end}}{{end}}

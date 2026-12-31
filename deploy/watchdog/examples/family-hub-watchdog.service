@@ -1,0 +1,10 @@
+# /etc/systemd/system/family-hub-watchdog.service; replace USER and the address.
+[Unit]
+Description=Family AI Hub availability check
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=USER
+ExecStart=/home/USER/hub-watchdog/hub-watchdog.sh --url https://hub.example.lan:8470/readyz --cacert /home/USER/hub-watchdog/ca.crt --webhook-file /home/USER/hub-watchdog/webhook --state /home/USER/hub-watchdog/state

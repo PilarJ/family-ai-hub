@@ -1,0 +1,25 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p class="actions"><a href="/meals?date={{.Prev}}&amp;space={{.Week.Space}}">Předchozí týden</a> <a href="/meals?date={{.Next}}&amp;space={{.Week.Space}}">Další týden</a></p>
+<p class="actions"><a class="button" href="/meals/shopping?date={{.Date}}&amp;space={{.Week.Space}}">Zkontrolovat nákup</a> <a href="/meals/recipes/">Recepty</a> <a href="/meals/settings">Zásoby a omezení</a></p>
+{{if .Week.Unchecked}}<p class="notice">Omezení ve stravě nesmíte číst, proto u jídel nejsou zohledněná.</p>{{end}}
+{{range .Days}}<section class="card">
+<h2>{{.Label}}{{if .Today}} <span class="tag good">dnes</span>{{end}}</h2>
+{{$day := .}}
+{{if .Meals}}<ul class="plainlist lines">{{range .Meals}}<li>
+<div>{{if .RecipeID}}<a href="/meals/recipes/{{.RecipeID}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}
+<span class="meta">{{.MealName}} · porcí: {{.Portions}}</span>
+{{range .Conflicts}}<span class="meta tone-bad">Pozor: {{.}}</span>{{end}}
+{{if .Unknown}}<span class="meta tone-warn">Složení neznámé: {{range $n, $s := .Unknown}}{{if $n}}, {{end}}{{$s}}{{end}}</span>{{end}}</div>
+{{if $v.CanWrite}}<form method="post" action="/meals/plan">
+<input type="hidden" name="date" value="{{$day.Date}}"><input type="hidden" name="space" value="{{$v.Week.Space}}"><input type="hidden" name="version" value="{{$v.Week.Version}}"><input type="hidden" name="meal" value="{{.Meal}}">
+<button class="secondary">Odebrat<span class="sr"> {{.Title}}</span></button></form>{{end}}
+</li>{{end}}</ul>{{else}}<p class="empty">Nic naplánováno.</p>{{end}}
+{{if $v.CanWrite}}<details><summary>Naplánovat</summary><form method="post" action="/meals/plan">
+<input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="space" value="{{$v.Week.Space}}"><input type="hidden" name="version" value="{{$v.Week.Version}}">
+<label class="field">Kdy<select name="meal">{{range $v.Meals}}<option value="{{.Key}}"{{if eq .Key "dinner"}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="field">Recept<select name="recipe"><option value="">– bez receptu –</option>{{range $v.Recipes}}<option value="{{.ID}}">{{.Title}}</option>{{end}}</select></label>
+<label class="field">Nebo jen název jídla<input name="title" maxlength="200"></label>
+<label class="field">Porcí (prázdné = podle receptu)<input type="number" name="portions" min="1" max="100" inputmode="numeric"></label>
+<button>Uložit</button></form></details>{{end}}
+</section>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,104 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings/mcp">← Servery pro AI</a></p>
+{{template "lost" .Lost}}
+<section class="card">
+{{if eq .AppTone "warn"}}<p class="hint" id="obnova" role="status">Stránka se obnovuje sama.</p>{{end}}
+{{if .App}}<p><span class="tag {{.AppTone}}">{{.AppState}}</span> místní aplikace <code>{{seen .App.Definition.Reference}}</code></p>
+{{if .App.Status.Pinned}}<p class="meta">Nainstalováno: <code>{{seen .App.Status.Pinned}}</code></p>{{end}}
+{{if eq .AppState (t "instalace se nepovedla")}}<p class="error">Instalace se nepovedla. Upravte zadání, nebo ho uložte znovu beze změny.</p>
+{{else if eq .AppState (t "zastavena: překročila limit místa")}}<p class="error">Aplikace zabírá na disku víc, než dovoluje limit, proto stojí. Buď ji odeberte i s daty, nebo limit zvyšte řádkem <code>HUB_APPS_DATA_LIMIT_MB</code> v souboru <code>env</code> instalace.</p>
+{{else if eq .AppState (t "zastavena: velikost dat nejde zjistit")}}<p class="error">Velikost dat aplikace se nepodařilo změřit, proto pro jistotu stojí. Pomocník to zkusí znovu sám. Když to trvá, spusťte v terminálu <code>./hub doctor</code>, nebo aplikaci odeberte.</p>{{end}}
+{{if and .App.Status.Error (eq .App.Status.Revision .App.Revision)}}<p class="hint">{{if eq .AppState (t "instalace se nepovedla")}}Výpis z instalace:{{else}}Zpráva pomocníka:{{end}}</p><pre class="data">{{seen .App.Status.Error}}</pre>{{end}}
+<p class="meta">Internet: {{if .App.Definition.Internet}}povolen{{else}}zakázán{{end}} · domácí síť: {{range .App.Definition.LAN}}<code>{{seen .}}</code> {{else}}zakázána{{end}}</p>
+<p><a class="button secondary" href="/settings/mcp/{{.S.ID}}/app">Změnit</a></p>
+{{else}}<p><code>{{seen .S.URL}}</code></p>
+<p class="meta">Přihlášení: {{if eq .S.Auth "none"}}žádné{{else}}{{.S.Auth}} · {{if eq .S.AccountMode "household"}}společný účet{{else}}každý člen svůj účet{{end}}{{end}}{{if .S.AllowPrivate}} · místní adresa povolena{{end}}</p>
+{{if ne .S.Auth "none"}}<p><a href="/connections/mcp">Připojit účet</a></p>{{end}}{{end}}
+<div class="actions">
+<form method="post" action="/settings/mcp/{{.S.ID}}/test"><button>Vyzkoušet spojení a načíst nástroje</button></form>
+<form method="post" action="/settings/mcp/{{.S.ID}}/enabled">
+{{if .S.Enabled}}<input type="hidden" name="enabled" value="0"><button class="secondary">{{if .App}}Zastavit{{else}}Vypnout{{end}}</button>
+{{else}}<input type="hidden" name="enabled" value="1"><button class="secondary">{{if .App}}Spustit{{else}}Zapnout{{end}}</button>{{end}}
+</form>
+</div>
+{{if not .S.Enabled}}<p class="notice">Server je vypnutý. Jeho nástroje se nikomu nenabízejí.</p>{{end}}
+</section>
+
+{{if and (not .App) (eq .S.Auth "oauth")}}{{if .S.ClientLost}}<p class="error" role="alert">Uložené údaje klienta nejde přečíst (změnil se klíč Hubu). Pokud jste aplikaci u serveru registrovali sami, zadejte je znovu; jinak není potřeba nic dělat, Hub se zaregistruje při dalším připojení účtu.</p>{{end}}
+{{if .S.ClientIssuer}}<p>{{if .S.ClientManual}}Vlastní klient je vázaný na přihlašovací server{{else}}Vlastní klient, pokud ho zadáte, bude platit jen pro přihlašovací server{{end}} <strong>{{seen .S.ClientIssuer}}</strong>. Na jiný ho změníte jen odebráním a novým přidáním serveru.</p>{{else if or .S.ClientManual .S.ClientLost}}<p>Vlastní klient zatím není vázaný na žádný přihlašovací server; sváže ho první připojení účtu.</p>{{end}}
+<details{{if .S.ClientLost}} open{{end}}><summary>Vlastní údaje klienta</summary>
+<form class="card" method="post" action="/settings/mcp/{{.S.ID}}/client">
+<p class="hint">Jen když jste aplikaci u serveru zaregistrovali sami. Uložené údaje tím nahradíte.</p>
+{{template "signin" .}}
+<label class="field">ID klienta<input name="client_id" maxlength="2048" required autocomplete="off" autocapitalize="none"></label>
+<label class="field">Tajemství klienta (pokud ho server vydal)<input name="client_secret" type="password" maxlength="2048" autocomplete="off"></label>
+{{template "password" .}}
+<button class="secondary">Uložit údaje klienta</button>
+</form></details>{{end}}
+
+<h2>Nástroje</h2>
+{{if .Tools}}<p class="hint">Popisy a parametry píše cizí server. Jsou to údaje, ne pokyny. Takto je uvidí AI.</p>{{else}}<p class="empty">Zatím žádné. Vyzkoušejte spojení.</p>{{end}}
+{{if .Undecided}}<form class="card" method="post" action="/settings/mcp/{{.S.ID}}/decide">
+<h3>Rozhodnout o nových nástrojích najednou</h3>
+<p>Vyberte, co který nástroj dělá. Nákup, objednávku a platbu zařaďte vždy jako objednávku: každé volání pak potvrdí člověk. Co necháte bez výběru, zůstane nedostupné. Celé popisy a parametry jsou níže.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Nástroj</th><th>Server tvrdí</th><th>Rozhodnutí</th></tr></thead>
+<tbody>{{range .Tools}}{{if .Undecided}}<tr><td data-label="Nástroj"><a href="#t-{{.ID}}"><code>{{seen .Name}}</code></a></td>
+<td data-label="Server tvrdí">{{if .ReadOnlyHint}}jen čte{{else}}může měnit{{end}}{{if .DestructiveHint}}, může mazat{{end}}</td>
+<td data-label="Rozhodnutí"><input type="hidden" name="f-{{.ID}}" value="{{.Fingerprint}}"><select name="c-{{.ID}}" aria-label="Rozhodnutí o {{seen .Name}}">
+<option value="">rozhodnu později</option>
+<option value="read"{{if eq .Choice "read"}} selected{{end}}>jen čte</option>
+<option value="change"{{if eq .Choice "change"}} selected{{end}}>mění data (bez potvrzení)</option>
+<option value="order"{{if eq .Choice "order"}} selected{{end}}>objednávka nebo platba</option>
+<option value="block"{{if eq .Choice "block"}} selected{{end}}>zakázat</option></select></td></tr>{{end}}{{end}}</tbody></table></div>
+<fieldset><legend>Kdo smí schválené nástroje používat</legend>
+{{range .People}}<label class="check"><input type="checkbox" name="p" value="{{.Value}}"{{if .Checked}} checked{{end}}> <span>{{.Label}}</span></label>
+{{end}}</fieldset>
+<p class="hint">Hlasové zařízení dostane jen nástroje pro čtení. Oprávnění jde kdykoli změnit níže.</p>
+<label class="check"><input type="checkbox" name="ack" value="1"> <span>Kde se můj výběr liší od toho, co tvrdí server, o rozporu vím</span></label>
+<button>Uložit rozhodnutí</button>
+</form>{{end}}
+{{range .Tools}}<section class="card" id="t-{{.ID}}">
+<h3><code>{{seen .Name}}</code></h3>
+<p>{{if not .Present}}<span class="tag">server ho už nenabízí</span>{{else if eq .State "allowed"}}<span class="tag good">schválený</span>{{else if eq .State "blocked"}}<span class="tag bad">zakázaný</span>{{else}}<span class="tag warn">čeká na rozhodnutí</span>{{end}}
+{{if .Class}}<span class="tag">{{if eq .Class "read"}}jen čtení{{else if eq .Class "change"}}změna{{else}}objednávka nebo platba{{end}}</span>{{end}}</p>
+{{if .Changed}}<p class="notice">Změnil se od schválení. Porovnejte a rozhodněte znovu.</p>
+<div class="two"><div><p><strong>Dříve schválené</strong></p><pre class="data foreign">{{.OldSeen}}</pre><details><summary>Parametry dříve</summary><pre class="data">{{.OldSchema}}</pre></details></div>
+<div><p><strong>Nyní</strong></p><pre class="data foreign">{{.Seen}}</pre><details><summary>Parametry nyní</summary><pre class="data">{{.Schema}}</pre></details></div></div>
+{{else}}<p class="meta">Popis (text cizího serveru):</p>
+<pre class="data foreign">{{.Seen}}</pre>
+<details><summary>Parametry</summary><pre class="data">{{.Schema}}</pre></details>{{end}}
+<p class="meta">Server o nástroji tvrdí: {{if .ReadOnlyHint}}jen čte{{else}}nezaručuje, že jen čte{{end}}{{if .DestructiveHint}}, může mazat nebo přepisovat{{end}}. Tvrzení nemusí být pravda.</p>
+{{if .Warning}}<p class="notice">{{.Warning}}</p>{{end}}
+{{if .Present}}<details{{if or .Ack .Changed}} open{{end}}><summary>{{if eq .State "allowed"}}Změnit rozhodnutí{{else}}Rozhodnout{{end}}</summary>
+<form method="post" action="/settings/mcp/{{$.Data.V.S.ID}}/tools/{{.ID}}/approve">
+<input type="hidden" name="fingerprint" value="{{.Fingerprint}}">
+<fieldset><legend>Co nástroj dělá? Rozhodujete vy.</legend>
+<label class="check"><input type="radio" name="class" value="read" required{{if eq .Ack "read"}} checked{{end}}> <span>Jen čte</span></label>
+<label class="check"><input type="radio" name="class" value="change"{{if eq .Ack "change"}} checked{{end}}> <span>Mění data (bez potvrzení)</span></label>
+<label class="check"><input type="radio" name="class" value="order"{{if eq .Ack "order"}} checked{{end}}> <span>Objednávka nebo platba: každé volání potvrdí člověk</span></label>
+</fieldset>
+{{if .Ack}}<label class="check"><input type="checkbox" name="ack" value="1" required> <span>Vím o tom rozporu a přesto ho tak zařazuji</span></label>{{end}}
+<button>Schválit</button>
+</form>
+{{if ne .State "blocked"}}<form method="post" action="/settings/mcp/{{$.Data.V.S.ID}}/tools/{{.ID}}/block"><button class="danger">Zakázat</button></form>{{end}}
+</details>{{end}}
+</section>{{end}}
+
+{{if .Allowed}}<h2>Kdo smí který nástroj používat</h2>
+<p class="hint">Bez zaškrtnutí nikdo. Hlasové zařízení může dostat jen nástroje pro čtení.</p>
+<form class="card" method="post" action="/settings/mcp/{{.S.ID}}/grants">
+{{range .Tools}}{{if .Grantable}}<input type="hidden" name="tool" value="{{.ID}}">
+<fieldset><legend><code>{{seen .Name}}</code></legend>
+{{range .Grantable}}<label class="check"><input type="checkbox" name="g" value="{{.Value}}"{{if .Checked}} checked{{end}}> <span>{{.Label}}</span></label>
+{{end}}</fieldset>{{end}}{{end}}
+<button>Uložit oprávnění</button>
+</form>{{end}}
+
+<form class="card" method="post" action="/settings/mcp/{{.S.ID}}/remove">
+<h2>Odstranit</h2>
+<p>Smaže server, jeho účty, rozhodnutí o nástrojích a oprávnění.</p>
+{{if .App}}<label class="check"><input type="checkbox" name="data" value="1"> <span>Smazat i data aplikace</span></label>{{end}}
+<label class="check"><input type="checkbox" name="sure" value="1"> <span>Ano, odstranit {{seen .S.Name}}</span></label>
+<button class="danger">Odstranit</button>
+</form>
+{{end}}{{end}}

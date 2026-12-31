@@ -1,0 +1,23 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p><a href="/warranties">Záruky a reklamace</a> · {{if .All}}<a href="/docs">jen platné</a>{{else}}<a href="/docs?all=1">i nahrazené a vyřazené</a>{{end}}</p>
+<section class="card"><h2>Doklady</h2>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div><a href="/docs/{{.ID}}">{{seen .Title}}</a> <span class="meta">{{.TypeName}}{{with .Person}} · {{seen .}}{{end}}{{with .ValidTo}} · platí do {{day .}}{{end}}{{with .NoticeBy}} · vypovědět do {{day .}}{{end}} · {{.Visibility}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím nic.</p>{{end}}
+</section>
+{{if .May}}<form class="card" method="post" action="/docs">
+<h2>Nový doklad</h2>
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Druh <select name="type">{{range .Types}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Název <input name="title" required maxlength="200"></label>
+<label class="field">Koho se týká <input name="person" maxlength="100"></label>
+<label class="field">Čeho se týká (auto, spotřebič) <input name="about" maxlength="200"></label>
+<label class="field">Číslo <input name="number" maxlength="100" autocomplete="off"></label>
+<label class="field">Vydal <input name="issuer" maxlength="200"></label>
+<label class="field">Vydáno <input type="date" name="issued_on"></label>
+<label class="field">Platí do <input type="date" name="valid_to"></label>
+<label class="field">Vypovědět nejpozději <input type="date" name="notice_by"></label>
+<label class="field">Upozornit dní předem (výchozí 30, 0) <input name="lead_days"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="4000"></textarea></label>
+<label class="field">Kdo to uvidí <select name="space"><option value="">{{privateLabel}}</option>{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Uložit</button></form>{{end}}
+{{end}}{{end}}

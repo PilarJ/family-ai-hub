@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Recipes}}<ul class="list">{{range .Recipes}}<li><a href="/meals/recipes/{{.ID}}">{{.Title}} <span class="meta">porcí: {{.Portions}} · {{.Visibility}}</span></a></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím žádné recepty.</p>{{end}}
+{{if .Spaces}}<details><summary>Nový recept</summary><form method="post" action="/meals/recipes/">
+<input type="hidden" name="key" value="{{.Key}}">
+<label class="field">Název<input name="name" required maxlength="200"></label>
+<label class="field">Kdo ho uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Pro kolik porcí<input type="number" name="portions" min="1" max="100" value="4" required></label>
+<label class="field">Suroviny, každá na řádek<textarea name="ingredients" rows="8" placeholder="200 g mouky | lepek&#10;500 ml mléka | mléko&#10;sůl | -"></textarea></label>
+{{template "ingredients_hint"}}
+<label class="field">Postup<textarea name="steps" rows="5" maxlength="5000"></textarea></label>
+<button>Uložit</button></form></details>{{end}}
+<p><a href="/meals">Zpět na jídelníček</a></p>
+{{end}}{{end}}

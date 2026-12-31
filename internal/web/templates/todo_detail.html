@@ -1,0 +1,65 @@
+{{define "content"}}{{with .Data.V}}
+<p class="meta"><span class="tag{{if .T.Overdue}} bad{{end}}">{{if .T.Overdue}}po termínu{{else}}{{.Status}}{{end}}</span><span class="tag">{{.T.Visibility}}</span>{{if .T.Quiet}}<span class="tag warn">citlivé</span>{{end}}</p>
+<dl>
+<dt>Termín</dt><dd>{{.T.Due}}</dd>
+<dt>Vidí</dt><dd>{{.T.Visibility}}{{with .Readers}} ({{.}}){{end}}</dd>
+<dt>Autor</dt><dd>{{seen .T.Author}}</dd>
+<dt>Důležitost</dt><dd>{{.Priority}}</dd>
+{{with .T.Repeats}}<dt>Opakování</dt><dd>{{.}}</dd>{{end}}
+{{if .People}}<dt>Splnění</dt><dd>{{if .T.Everyone}}každý zvlášť{{else}}stačí jeden{{end}}</dd>{{end}}
+{{if .T.ClosedAt}}<dt>Uzavření</dt><dd>{{.T.ClosedBy}} · {{local .T.ClosedAt}}</dd>{{end}}
+</dl>
+{{if .People}}<ul class="plainlist lines">{{range .People}}<li><div>{{seen .Display}}{{if .DoneAt}} <span class="meta tone-good">hotovo {{local .DoneAt}}</span>{{end}}</div>
+{{if .May}}<form method="post" action="{{$.Data.V.Path}}/complete"><input type="hidden" name="person" value="{{.Name}}"><input type="hidden" name="version" value="{{$.Data.V.T.Version}}"><button class="secondary">Hotovo za: {{.Display}}</button></form>{{end}}</li>{{end}}</ul>{{end}}
+{{with .T.Info}}<p>{{seen .}}</p>{{end}}
+{{with .T.Note}}<blockquote class="quote">{{seen .}}</blockquote>{{end}}
+
+{{if .Done}}<form class="card" method="post" action="{{.Path}}/complete">
+<input type="hidden" name="version" value="{{.T.Version}}">
+<button>Hotovo</button>
+<label class="field">Udělali jsme to jiný den (nepovinné) <input type="date" name="done_on" max="{{.Today}}"></label>
+</form>{{end}}
+
+{{if .Open}}<section class="card"><h2>Upozornění</h2>
+{{if .T.Reminder.At}}<p>Další upozornění pro vás: {{local .T.Reminder.At}}.</p>
+{{else if .T.Reminder.Count}}<p>Upozornění je naplánované pro ostatní.</p>
+{{else}}<p>Žádné upozornění nečeká.</p>{{end}}
+{{with .T.Reminder.Warning}}<p class="notice">{{.}}{{if lt (len $.Data.V.T.Reminder.Channels) 2}} <a href="/notices/settings">Připojit telefon</a>{{end}}</p>{{end}}
+{{if .CanSnooze}}<form method="post" action="{{.Path}}/snooze">{{requestKey}}
+<label class="field">Připomenout za <select name="minutes"><option value="15">15 minut</option><option value="60">hodinu</option><option value="180">3 hodiny</option><option value="1440">den</option></select></label>
+<label class="field">Nebo v čas <input type="datetime-local" name="until"></label>
+<button class="secondary">Odložit upozornění</button>
+<p class="hint">Termín úkolu se tím nemění.</p></form>{{end}}
+</section>{{end}}
+
+<div class="actions">
+{{with .Block}}<a class="button secondary" href="{{.}}">Zablokovat čas v kalendáři</a>{{end}}
+{{with .Blocked}}<a class="button secondary" href="{{.}}">Zablokovaný čas v kalendáři</a>{{end}}
+{{if .CanEdit}}<a class="button secondary" href="/todos/edit/{{.T.ID}}">Upravit</a>{{end}}
+{{if .Skip}}<form method="post" action="{{.Path}}/skip"><input type="hidden" name="version" value="{{.T.Version}}"><button class="secondary">Tentokrát přeskočit</button></form>{{end}}
+{{if .Reopen}}<form method="post" action="{{.Path}}/reopen"><input type="hidden" name="version" value="{{.T.Version}}"><button class="secondary">Znovu otevřít</button></form>{{end}}
+</div>
+{{if .CanCancel}}<details><summary>{{if .Open}}Zrušit úkol{{else}}Ukončit opakování{{end}}</summary>
+<form method="post" action="{{.Path}}/cancel">
+<input type="hidden" name="version" value="{{.T.Version}}">
+{{if .Series}}{{if .Open}}<label class="check"><input type="radio" name="scope" value="this" checked> Jen tento výskyt</label>
+<label class="check"><input type="radio" name="scope" value="future"> Tento a další</label>{{else}}<label class="check"><input type="radio" name="scope" value="future" checked> Další výskyty</label>{{end}}
+<label class="check"><input type="radio" name="scope" value="all"> Celou sérii</label>{{end}}
+<label class="check"><input type="checkbox" name="sure" value="1" required> Ano, zrušit</label>
+<button class="danger">Zrušit</button>
+</form></details>{{end}}
+
+{{if .Linked}}<h2>Týká se</h2><ul class="list">{{range .Linked}}<li><a href="{{.Href}}">{{.Kind}}: {{.Title}}</a></li>{{end}}</ul>{{end}}
+
+<h2>Soubory</h2>
+{{if .Files}}<ul class="plainlist lines">{{range .Files}}<li><div><a href="/files/{{.ID}}">{{seen .Filename}}</a></div>
+{{if $.Data.V.CanEdit}}<form method="post" action="/files/{{.ID}}/delete"><button class="danger">Smazat<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Žádné soubory.</p>{{end}}
+{{if .CanEdit}}<form method="post" action="/records/{{.T.ID}}/files" enctype="multipart/form-data">{{requestKey}}
+<label for="file">Přidat soubor</label><input id="file" type="file" name="file" multiple required>
+<button class="secondary">Nahrát</button></form>{{end}}
+
+<h2>Historie</h2>
+<ol class="timeline">{{range .History}}<li><strong>{{.Action}}</strong> <span class="meta">{{local .At}} · {{seen .Who}}</span>{{with .Note}}<br>{{.}}{{end}}</li>{{end}}</ol>
+<p><a class="button secondary" href="/todos">Zpět na úkoly</a></p>
+{{end}}{{end}}

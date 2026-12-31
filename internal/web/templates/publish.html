@@ -1,0 +1,11 @@
+{{define "content"}}{{with .Data.V}}
+<p class="lead">Rodina ani hlasový asistent technický výsledek nevidí. Napište krátké shrnutí svými slovy.</p>
+<form class="card" method="post" action="{{.Path}}/publish">
+<label for="text">Text pro rodinu (přepište ho, beze změny ho nezveřejníme)</label>
+<textarea id="text" name="text" rows="6" maxlength="8000" required>
+{{.Text}}</textarea>
+<label class="check"><input type="checkbox" name="voice" value="1"> Smí se přečíst hlasem</label>
+<button>Ukázat, kdo to uvidí</button>
+</form>
+<p><a href="{{.Path}}">Zpět bez zveřejnění</a></p>
+{{end}}{{end}}

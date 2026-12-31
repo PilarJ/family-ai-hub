@@ -1,0 +1,46 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<p class="meta"><span class="tag">{{.Where}}</span>{{if eq .M.Status "proposed"}}<span class="tag warn">návrh k potvrzení</span>{{end}} {{seen .M.AuthorName}} · upraveno {{local .M.UpdatedAt}} · verze {{.M.Version}}{{if .M.ValidUntil}} · platí do {{local .M.ValidUntil}}{{end}}</p>
+<blockquote class="quote">{{seen .M.Text}}</blockquote>
+<p class="hint">Vidí: {{range $i, $n := .M.Recipients}}{{if $i}}, {{end}}{{seen $n}}{{end}}</p>
+{{if .CanDecide}}<form class="card" method="post" action="{{.Path}}/decide">
+<p>Dítě navrhuje doplnit rodinnou paměť.</p>
+<p>Po přijetí uvidí: <strong>{{range $i, $n := .After}}{{if $i}}, {{end}}{{seen $n}}{{end}}</strong></p>
+<input type="hidden" name="version" value="{{.M.Version}}">
+<div class="actions"><button name="decision" value="accept">Přijmout</button> <button class="danger" name="decision" value="discard">Zahodit</button></div>
+</form>{{end}}
+
+{{if .CanWrite}}<details><summary>Upravit text</summary>
+<form method="post" action="{{.Path}}">
+<input type="hidden" name="version" value="{{.M.Version}}">
+<label for="text">Text poznámky</label>
+<textarea id="text" name="text" rows="8" maxlength="8000" required>
+{{.M.Text}}</textarea>
+<p class="hint">Změnu uvidí stejní lidé jako teď.</p>
+<button>Uložit změnu</button>
+</form></details>{{end}}
+
+{{if .CanVoice}}<section class="card"><h2>Čtení hlasem</h2>
+<form method="post" action="{{.Path}}/voice">
+<input type="hidden" name="version" value="{{.M.Version}}">
+{{if .M.VoiceAllowed}}<p>Sdílený hlasový asistent smí tuto poznámku přečíst nahlas.</p>
+<input type="hidden" name="voice" value="0"><button class="secondary">Zakázat čtení hlasem</button>
+{{else}}<p>Hlasový asistent tuto poznámku nevidí. Po povolení ji může přečíst komukoli, kdo se zeptá u reproduktoru.</p>
+<input type="hidden" name="voice" value="1"><button class="secondary">Povolit čtení hlasem</button>{{end}}
+</form></section>{{end}}
+
+<section><h2>Přílohy</h2>
+{{if .Attachments}}<ul class="list">{{range .Attachments}}<li><a href="/attachments/{{.ID}}"><span class="excerpt">{{seen .Filename}}</span><span class="meta">{{.Size}} B · {{local .CreatedAt}}</span></a></li>{{end}}</ul>
+{{else}}<p class="empty">Bez příloh.</p>{{end}}
+{{if .CanWrite}}<form class="card" method="post" action="{{.Path}}/attachments" enctype="multipart/form-data">
+<label for="file">Přidat soubor (nejvýš 5 MB)</label>
+<input id="file" type="file" name="file" required>
+<button class="secondary">Nahrát</button>
+</form>{{end}}</section>
+
+<div class="actions">
+{{if .CanShare}}<a class="button secondary" href="{{.Path}}/share">Sdílet výňatek</a>{{end}}
+{{if .CanWrite}}<a class="button danger" href="{{.Path}}/delete">Smazat</a>{{end}}
+<a class="button secondary" href="/memories">Zpět na přehled</a>
+</div>
+{{end}}{{end}}

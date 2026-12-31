@@ -1,0 +1,22 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<form method="get" action="/inventory">
+<label class="field">Kde je… <input name="q" value="{{.Query}}" maxlength="200"></label>
+<div class="actions"><button class="secondary">Najít</button></div></form>
+
+<section class="card"><h2>{{if .Query}}Nalezeno{{else}}Všechno{{end}}</h2>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div><a href="/inventory/{{.ID}}">{{seen .Title}}</a> <span class="meta">{{.TypeName}} · {{seen .Where}}{{if .LentOn}} · půjčeno{{with .LentTo}}: {{seen .}}{{end}}{{end}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">{{if .Query}}Nic takového tu nevidím.{{else}}Zatím nic.{{end}}</p>{{end}}
+</section>
+
+{{if .May}}<form class="card" method="post" action="/inventory">
+<h2>Zapsat věc nebo místo</h2>
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Název <input name="name" required maxlength="200"></label>
+<label class="field">Druh <select name="type">{{range .Types}}<option value="{{.Value}}"{{if eq .Value "thing"}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<label class="field">Kde je <select name="in"><option value="">nezapsáno</option>{{range .Places}}<option value="{{.ID}}">{{seen .Title}} ({{seen .Where}})</option>{{end}}</select></label>
+<label class="field">Další názvy (oddělené čárkou) <input name="aliases"></label>
+<label class="field">Množství <input name="quantity" inputmode="numeric" value="1"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="2000"></textarea></label>
+<label class="field">Kdo to uvidí <select name="space"><option value="">Podle místa, jinak {{privateLabel}}</option>{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Zapsat</button></form>{{end}}
+{{end}}{{end}}

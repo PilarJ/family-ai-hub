@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data.V}}
+<p class="lead">Vznikne nový záznam jen s textem, který tu necháte. Původní poznámka zůstane, kde je.</p>
+<form class="card" method="post" action="{{.Path}}/share">
+<label for="text">Výňatek ke sdílení</label>
+<textarea id="text" name="text" rows="8" maxlength="8000" required>
+{{.Text}}</textarea>
+<label for="space">Komu</label>
+<select id="space" name="space">{{range .Targets}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select>
+{{if .CanVoice}}<label class="check"><input type="checkbox" name="voice" value="1"> Smí se přečíst hlasem (jen rodinný prostor)</label>{{end}}
+<button>Ukázat, kdo to uvidí</button>
+</form>
+<p><a href="{{.Path}}">Zpět bez sdílení</a></p>
+{{end}}{{end}}

@@ -1,0 +1,47 @@
+{{define "content"}}{{with .Data.V}}
+{{range .Broken}}<p class="error" role="alert">Uložené nastavení „{{.}}“ je poškozené. Platí poslední funkční stav; uložte ho znovu.</p>{{end}}
+
+{{if .Parts.Home}}<section class="card">
+<h2>Home Assistant</h2>
+{{if .HA.Down}}<p><span class="tag warn">neznámý</span> Služba, která čte domácnost, teď neodpovídá.</p>
+{{else if .HA.Connected}}<p><span class="tag good">připojen</span> {{.HA.URL}}</p>
+<p>Hub smí číst {{.Entities}} vybraných položek.</p>
+{{else}}<p><span class="tag">nepřipojen</span> Hub zatím z domácnosti nic nečte.</p>{{end}}
+<div class="actions"><a class="button" href="/settings/home">Připojení</a> <a class="button secondary" href="/settings/home/entities">Co smí číst</a></div>
+</section>{{else}}<section class="card">
+<h2>Home Assistant</h2>
+<p><span class="tag">vypnuto</span> Hub může číst vybrané hodnoty z domácnosti. Nejdřív zapněte část Home Assistant.</p>
+<p><a class="button secondary" href="/settings/parts">Zapnout v Částech Hubu</a></p>
+</section>{{end}}
+
+<section class="card">
+<h2>Vzdálený přístup</h2>
+{{if .Remote.Demo}}<p>V demu je vypnutý a zapnout nejde.</p>
+{{else if .Remote.Enabled}}<p><span class="tag {{.Remote.Tone}}">{{.Remote.State}}</span> {{.Remote.URL}}</p>
+{{else}}<p><span class="tag">vypnuto</span> {{if .OnlyHere}}Hub je dostupný jen na počítači, kde běží.{{else}}Hub je dostupný jen doma.{{end}}</p>{{end}}
+<p><a class="button secondary" href="/settings/remote">Nastavit</a></p>
+</section>
+
+{{if .MCP}}<section class="card">
+<h2>Servery pro AI (MCP)</h2>
+<p>Nástroje cizích serverů a místních aplikací, které smí používat AI vybraných členů rodiny.</p>
+<p><a class="button secondary" href="/settings/mcp">Spravovat</a></p>
+</section>{{end}}
+
+{{if .Token}}<section class="card">
+<h2>Claude Code na tomto počítači</h2>
+<p>Vytvoříme pro Claude Code osobní token a ukážeme hotové příkazy ke zkopírování. Token uvidíte jen jednou.</p>
+<form method="post" action="/connections/token">
+<label for="name">Název počítače</label>
+<input id="name" name="name" maxlength="60" required placeholder="např. Mac v pracovně">
+<button>Vytvořit token a ukázat příkazy</button>
+</form>
+<p class="hint">Vytvořené tokeny najdete a odvoláte na stránce <a href="/connections">Připojení</a>.</p>
+</section>{{end}}
+
+<section class="card">
+<h2>Aktualizace a části</h2>
+<div class="actions"><a class="button secondary" href="/settings/update">Aktualizace</a> <a class="button secondary" href="/settings/parts">Části Hubu</a></div>
+<p class="hint">V Částech Hubu zapnete třeba domácnost nebo firemní část.</p>
+</section>
+{{end}}{{end}}

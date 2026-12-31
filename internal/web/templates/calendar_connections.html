@@ -1,0 +1,50 @@
+{{define "content"}}{{with .Data.V}}
+<p class="notice">Synchronizace CalDAV (iCloud, Nextcloud), Google Kalendáře i odběr ICS jsou ověřené jen proti simulátorům, ne proti skutečným službám. Začněte čtením a zápis povolte, až uvidíte, že se čte správně.</p>
+{{if .Conflicts}}<p class="error"><a href="/calendar/conflicts">Sporné události: {{.Conflicts}}</a></p>{{end}}
+{{range .Bindings}}<section class="card">
+<h2>{{.Calendar}}</h2>
+<p class="meta">{{.Account}} · {{index $.Data.V.Labels .Provider}} · {{.RemoteName}} · {{.PastDays}} dní zpět, {{.FutureDays}} dopředu</p>
+<p>Směr: {{.Direction}}. Poslední úspěch: {{.Last}}.</p>
+{{if .LastChange}}<p class="meta">Poslední běh: {{.LastChange}}</p>{{end}}
+{{if .LastError}}<p class="error">{{.LastError}}</p>{{end}}
+<div class="actions">
+<form method="post" action="/calendar/bindings/{{.ID}}/sync"><button class="secondary">Synchronizovat teď</button></form>
+{{if .Write}}<form method="post" action="/calendar/bindings/{{.ID}}/write"><input type="hidden" name="write" value="0"><button class="secondary">Zakázat zápis</button></form>{{end}}
+</div>
+{{if and (not .Write) (ne .Provider "ics")}}<details><summary>Povolit zápis</summary><form method="post" action="/calendar/bindings/{{.ID}}/write">
+<input type="hidden" name="write" value="1"><p>Hub pak bude v tomto kalendáři na druhé straně měnit a mazat události.</p>
+{{template "signin" $.Data.V}}{{template "password" $.Data.V}}<button>Povolit zápis</button></form></details>{{end}}
+<details><summary>Přestat synchronizovat</summary><form method="post" action="/calendar/bindings/{{.ID}}/remove"><p>Události v Hubu zůstanou.</p><button class="danger">Odpojit kalendář</button></form></details>
+</section>{{end}}
+{{if .Accounts}}<section class="card"><h2>Účty</h2><ul class="plainlist lines">{{range .Accounts}}<li><div><a href="/calendar/connections/{{.ID}}">{{.Name}}</a> <span class="meta">{{index $.Data.V.Labels .Provider}}</span></div></li>{{end}}</ul></section>{{end}}
+<details class="card"><summary>Připojit iCloud nebo Nextcloud (CalDAV)</summary>
+<form method="post" action="/calendar/connections">{{requestKey}}
+<input type="hidden" name="provider" value="caldav">
+<label class="field">Adresa serveru<input name="url" type="url" required placeholder="https://caldav.icloud.com" autocomplete="off"></label>
+<label class="field">Jméno<input name="user" required autocomplete="off" autocapitalize="none"></label>
+<label class="field">Heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>
+{{template "signin" .}}{{template "password" .}}
+<button>Připojit</button>
+</form></details>
+<details class="card"><summary>Připojit Google Kalendář</summary>
+<form method="post" action="/calendar/connections">{{requestKey}}
+<input type="hidden" name="provider" value="google">
+<p class="hint">V Google Cloud Console založte OAuth klienta typu „Webová aplikace“, zapněte Calendar API a vložte jeho údaje.</p>
+<label class="field">Client ID<input name="client_id" required autocomplete="off"></label>
+<label class="field">Client secret<input name="client_secret" type="password" required autocomplete="off"></label>
+{{template "signin" .}}{{template "password" .}}
+<button>Pokračovat</button>
+</form></details>
+<details class="card"><summary>Odebírat kalendář z adresy (ICS, jen čtení)</summary>
+<form method="post" action="/calendar/connections">{{requestKey}}
+<input type="hidden" name="provider" value="ics">
+<p class="hint">Tajnou adresu kalendáře Hub uloží šifrovaně. Odvoláte ji u služby, která ji vydala, nebo tady odebráním účtu.</p>
+<label class="field">Adresa (https nebo webcal)<input name="url" type="password" required autocomplete="off"></label>
+<label class="field">Název<input name="name" maxlength="100"></label>
+<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>
+{{template "signin" .}}{{template "password" .}}
+<button>Připojit</button>
+</form></details>
+<p><a href="/calendar">Zpět do kalendáře</a></p>
+{{end}}{{end}}

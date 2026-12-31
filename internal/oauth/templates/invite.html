@@ -1,0 +1,7 @@
+{{define "content"}}
+<p>Pozvánka je pro účet <strong>{{.Data.Account}}</strong>. Po přihlášení se s ním propojí váš {{.Data.OIDCName}}.</p>
+{{if .Data.Resets}}<p role="alert">Účet už přihlášení má, jde tedy o jeho obnovu. Dokončením se odvolají všechna dosavadní připojení (aplikace, osobní tokeny i přihlášení v prohlížečích) a zruší se staré heslo i propojené externí účty. Aplikace potom připojte znovu.</p>{{end}}
+<form method="post" action="{{.Data.Action}}">
+<p><button>Pokračovat přes {{.Data.OIDCName}}</button></p>
+</form>
+{{end}}

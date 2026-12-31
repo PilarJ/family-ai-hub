@@ -1,0 +1,23 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p><a href="/docs">Doklady</a> · <a href="/warranties?all=1">i nahrazené a vyřazené</a></p>
+<section class="card"><h2>Záruky</h2>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div><a href="/warranties/{{.ID}}">{{seen .Title}}</a> <span class="meta">{{with .ValidTo}}do {{day .}}{{else}}konec není známý{{end}}{{with .Shop}} · {{seen .}}{{end}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím nic.</p>{{end}}
+</section>
+{{if .May}}<form class="card" method="post" action="/warranties">
+<h2>Nová záruka</h2>
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Výrobek <input name="name" maxlength="200"></label>
+<label class="field">Karta majetku (nepovinné) <input name="asset" maxlength="200"></label>
+<label class="field">Faktura nebo účtenka <select name="invoice"><option value="">žádná</option>{{range .Invoices}}<option value="{{.ID}}">{{seen .Title}}</option>{{end}}</select></label>
+<label class="field">Koupeno <input type="date" name="purchased_on"></label>
+<label class="field">Obchod <input name="shop" maxlength="200"></label>
+<label class="field">Výrobní číslo <input name="serial" maxlength="100"></label>
+<label class="field">Záruka do <input type="date" name="valid_to"></label>
+<label class="field">nebo délka v měsících <input name="months" inputmode="numeric"></label>
+<label class="check"><input type="checkbox" name="end_unknown" value="1"> Konec záruky neznám</label>
+<label class="field">Podmínky <textarea name="conditions" rows="2" maxlength="4000"></textarea></label>
+<label class="field">Upozornit dní předem (výchozí 30, 7) <input name="lead_days"></label>
+<label class="field">Kdo to uvidí <select name="space"><option value="">{{privateLabel}}</option>{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Uložit</button></form>{{end}}
+{{end}}{{end}}

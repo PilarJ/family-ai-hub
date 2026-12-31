@@ -1,0 +1,3 @@
+Minimal stand-ins for Home Assistant and voluptuous, only for the tests in the
+parent directory: just enough to import and drive the integration. They prove
+nothing about a real Home Assistant.

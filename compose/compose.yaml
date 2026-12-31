@@ -1,0 +1,662 @@
+# Family AI Hub. Run through ./hub, which supplies every HUB_* variable from the
+# environment's "env" file and selects profiles:
+#   demo    simulated home, simulator worker and applier
+#   remote  public listener and cloudflared; every installation but a demo, idle
+#           until remote access is switched on in the browser
+#   work    fully separate company realm
+#   mcp     gateway and egress for servers of others and local apps
+#   panel   the panel gate, the one port of the Hub in the home network
+#   ops     one-shot maintenance container
+#
+# $HUB_ENV_DIR/settings holds what is set up in the browser (Home Assistant,
+# entities, remote access). "api" writes it, except the Home Assistant
+# connection, which "ha-adapter" alone writes and keeps; the others follow the
+# files. Each mounts only its part, at the same path: "public" can read no token
+# and "api" not the one of Home Assistant.
+# Directories are mounted, so a replaced file is seen.
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
+x-hub: &hub
+  image: ${HUB_IMAGE:?run through ./hub}
+  pull_policy: never # built here or loaded from the bundle, never downloaded
+  user: "${HUB_UID}:${HUB_GID}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  restart: unless-stopped
+  mem_limit: 256m
+  pids_limit: 128
+  logging: *logging
+
+x-env: &env
+  HUB_TIMEZONE: ${HUB_TIMEZONE:-Europe/Prague}
+  TZ: ${HUB_TIMEZONE:-Europe/Prague}
+  HUB_DEMO: ${HUB_DEMO:-false}
+  HUB_LANG: ${HUB_LANG:-cs}
+
+x-health: &health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 10s
+
+x-postgres: &postgres
+  image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+  restart: unless-stopped
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 1g
+  pids_limit: 256
+  shm_size: 128m
+  logging: *logging
+
+x-db-env: &db-env
+  HUB_OWNER_DATABASE_URL: postgres://hub@postgres:5432/hub?sslmode=disable
+  HUB_OWNER_DB_PASSWORD_FILE: /run/secrets/db_owner_password
+
+x-api-env: &api-env
+  HUB_TIMEZONE: ${HUB_TIMEZONE:-Europe/Prague}
+  TZ: ${HUB_TIMEZONE:-Europe/Prague}
+  HUB_DEMO: ${HUB_DEMO:-false}
+  HUB_LANG: ${HUB_LANG:-cs}
+  HUB_DATABASE_URL: postgres://hub_app@postgres:5432/hub?sslmode=disable
+  HUB_APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+  HUB_SECRET_KEY_FILE: /run/secrets/secret_key
+  HUB_OIDC_ISSUER: ${HUB_OIDC_ISSUER:-}
+  HUB_OIDC_CLIENT_ID: ${HUB_OIDC_CLIENT_ID:-}
+  HUB_OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+  HUB_OIDC_NAME: ${HUB_OIDC_NAME:-}
+  HUB_OAUTH_REDIRECT_HOSTS: ${HUB_OAUTH_REDIRECT_HOSTS:-}
+  # The only way to servers of others; unused while the part "mcp" is off.
+  HUB_GATEWAY_URL: http://gateway:8080
+  HUB_GATEWAY_KEY_FILE: /gateway-key/gateway_key
+
+services:
+  postgres:
+    <<: *postgres
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_DB: hub
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_owner_password
+    secrets: [db_owner_password]
+    volumes: ["pgdata:/var/lib/postgresql"]
+    networks: [db]
+    healthcheck:
+      # TCP, so the temporary socket-only server of the first start is not "ready".
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hub", "-d", "hub"]
+      <<: *health
+
+  # A ./hub up to 1.0.0 does not move the settings into settings/: its update to
+  # this release has to fail, so that it goes back. The name is the message.
+  use-hub-from-new-bundle:
+    <<: *hub
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        [ "$$HUB_LAYOUT" = 2 ] ||
+        { echo "Update with ./hub from the new bundle / Aktualizujte příkazem ./hub z nového balíčku (docs/operations.md)." >&2; exit 1; }
+    environment:
+      HUB_LAYOUT: ${HUB_LAYOUT:-}
+    network_mode: none
+
+  migrate:
+    <<: *hub
+    command: ["migrate"]
+    restart: "no"
+    environment:
+      <<: [*env, *db-env]
+      HUB_APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
+    secrets: [db_owner_password, db_app_password]
+    networks: [db]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  api:
+    <<: *hub
+    labels: {familyhub.oidc-secret: "${HUB_OIDC_SECRET_SHA:-}", familyhub.files-key: "${HUB_FILES_KEY_SHA:-}"}
+    command: ["serve", "--listener", "private"]
+    mem_limit: 512m # photographs: received, sealed and unpacked for a preview
+    environment:
+      <<: *api-env
+      GOMEMLIMIT: 400MiB
+      HUB_LISTEN: ":8080"
+      HUB_BASE_URL: ${HUB_BASE_URL}
+      HUB_TLS_CERT_FILE: ${HUB_TLS_CERT_FILE:-}
+      HUB_TLS_KEY_FILE: ${HUB_TLS_KEY_FILE:-}
+      HUB_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+      # Only this service: files are neither stored nor opened over the internet.
+      HUB_FILES_KEY_FILE: /files-key/files_key
+      HUB_SETTINGS_DIR: /settings
+      HUB_TUNNEL_STATUS_FILE: /tunnel-status/status.json
+      HUB_PUBLIC_STATUS_FILE: /public-status/check.json
+      HUB_PANEL_CERT_FILE: /panel-cert/tls.crt
+      HUB_ADAPTER_URL: http://ha-adapter:8090
+      HUB_ADAPTER_KEY_FILE: /run/secrets/adapter_key
+      HUB_HOME_REFRESH: ${HUB_HOME_REFRESH:-30s}
+      # "false" while a restore, update or trial is only being verified.
+      HUB_SENDERS: ${HUB_SENDERS:-}
+    secrets: [db_app_password, secret_key, oidc_client_secret, metrics_token, adapter_key]
+    volumes:
+      # Each subdirectory is its own mount, so that this container can neither
+      # replace one by a link (Docker would follow it on this computer at the
+      # next start of another service) nor touch anything beside them.
+      - ${HUB_ENV_DIR}/settings/shared:/settings/shared
+      - ${HUB_ENV_DIR}/settings/tunnel:/settings/tunnel
+      - ${HUB_ENV_DIR}/settings/host:/settings/host
+      # Written by cloudflared, which shares no network with this service.
+      - tunnel-status:/tunnel-status:ro
+      # Written by public, which shares only the database network with this
+      # service: its word that it serves a new public address.
+      - public-status:/public-status:ro
+      # Written by the panel gate: the public part of its certificate only.
+      - panel-cert:/panel-cert:ro
+      - ${HUB_ENV_DIR}/tls:/etc/familyhub-tls:ro
+      - gateway-key:/gateway-key:ro
+      - files-key:/files-key:ro
+    ports: ["${HUB_BIND}:${HUB_PORT}:8080"]
+    networks: [db, ha, host, gw, panel]
+    depends_on:
+      gateway-key: {condition: service_completed_successfully}
+      use-hub-from-new-bundle: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  # Maintenance: pg client tools next to the hub binary.
+  ops:
+    <<: *hub
+    profiles: [ops]
+    restart: "no"
+    mem_limit: 2g
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    environment:
+      <<: [*env, *db-env]
+      HUB_BACKUP_RECIPIENT: ${HUB_BACKUP_RECIPIENT}
+      HUB_BACKUP_KEEP: ${HUB_BACKUP_KEEP:-14}
+    secrets: [db_owner_password]
+    volumes:
+      - ${HUB_ENV_DIR}/backups:/backups
+      - ${HUB_ENV_DIR}/env:/envsrc/env:ro
+      - ${HUB_ENV_DIR}/secrets:/envsrc/secrets:ro
+      - ${HUB_ENV_DIR}/config:/envsrc/config:ro
+      - ${HUB_ENV_DIR}/settings:/envsrc/settings:ro
+      - ${HUB_ENV_DIR}/ca:/envsrc/ca:ro
+      - ${HUB_ENV_DIR}/tls:/envsrc/tls:ro
+      - ${HUB_RELEASE_DIR}/VERSION:/envsrc/VERSION:ro
+      - ${HUB_RELEASE_DIR}/compose/backup.sh:/opt/familyhub/backup.sh:ro
+    networks: [db]
+
+  # Scheduled encrypted backups. Runs inside Compose so it needs neither cron
+  # nor launchd and comes back together with the stack.
+  scheduler:
+    <<: *hub
+    labels: {familyhub.files: "${HUB_BACKUP_SHA:-}"}
+    entrypoint: ["sh", "/opt/familyhub/backup.sh", "loop"]
+    mem_limit: 2g
+    # pg_dump output lies here unencrypted for a moment: memory, never disk.
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    environment:
+      <<: [*env, *db-env]
+      HUB_BACKUP_RECIPIENT: ${HUB_BACKUP_RECIPIENT}
+      HUB_BACKUP_KEEP: ${HUB_BACKUP_KEEP:-14}
+      HUB_BACKUP_INTERVAL: ${HUB_BACKUP_INTERVAL:-86400}
+    secrets: [db_owner_password]
+    volumes:
+      - ${HUB_ENV_DIR}/backups:/backups
+      - ${HUB_ENV_DIR}/env:/envsrc/env:ro
+      - ${HUB_ENV_DIR}/secrets:/envsrc/secrets:ro
+      - ${HUB_ENV_DIR}/config:/envsrc/config:ro
+      - ${HUB_ENV_DIR}/settings:/envsrc/settings:ro
+      - ${HUB_ENV_DIR}/ca:/envsrc/ca:ro
+      - ${HUB_ENV_DIR}/tls:/envsrc/tls:ro
+      - ${HUB_RELEASE_DIR}/VERSION:/envsrc/VERSION:ro
+      - ${HUB_RELEASE_DIR}/compose/backup.sh:/opt/familyhub/backup.sh:ro
+    networks: [db]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  # ---- home adapter (real or simulated Home Assistant) ----
+  # Always on; not connected until the address and token are set up.
+  ha-adapter:
+    <<: *hub
+    command: ["ha-adapter"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8090"
+      HUB_SETTINGS_DIR: /settings
+      HUB_ADAPTER_KEY_FILE: /run/secrets/adapter_key
+    secrets: [adapter_key]
+    volumes:
+      - ${HUB_ENV_DIR}/settings/shared:/settings/shared:ro
+      # The only service that writes the Home Assistant connection; api has no
+      # way to read its token.
+      - ${HUB_ENV_DIR}/settings/ha:/settings/ha
+    # host carries the way out to a real Home Assistant.
+    networks: [ha, host]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  ha-sim:
+    <<: *hub
+    profiles: [demo]
+    command: ["ha-sim"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8123"
+      HUB_HA_TOKEN_FILE: /settings/ha/ha_token
+    volumes: ["${HUB_ENV_DIR}/settings/ha:/settings/ha:ro"]
+    networks: [ha]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  # ---- demo workers: they speak only to /v1/work/* ----
+  demo-init:
+    <<: *hub
+    profiles: [demo]
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    # Copies the sample configuration only into an empty target volume.
+    command:
+      - >
+        [ -n "$$(ls -A /target)" ] || cp -R /seed/*.yaml /seed/packages /target/;
+        chown -R ${HUB_UID}:${HUB_GID} /target /applier
+    volumes:
+      - ${HUB_RELEASE_DIR}/config/demo:/seed:ro
+      - demo-target:/target
+      - applier-state:/applier
+    network_mode: none
+
+  worker:
+    <<: *hub
+    profiles: [demo]
+    command: ["worker"]
+    mem_limit: 128m
+    environment:
+      <<: *env
+      HUB_API_URL: http://api:8080
+      HUB_NODE_TOKEN_FILE: /run/secrets/node_token_simulator
+      HUB_LISTEN: ":9100" # health and metrics
+      HUB_METRICS_TOKEN_FILE: /run/secrets/metrics_token
+      HUB_TARGET_DIR: /target
+    secrets: [node_token_simulator, metrics_token]
+    volumes: ["demo-target:/target:ro"]
+    networks: [host]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+    depends_on:
+      api: {condition: service_healthy}
+      demo-init: {condition: service_completed_successfully}
+
+  applier:
+    <<: *hub
+    profiles: [demo]
+    command: ["applier"]
+    mem_limit: 128m
+    environment:
+      <<: *env
+      HUB_API_URL: http://api:8080
+      HUB_NODE_TOKEN_FILE: /run/secrets/node_token_applier
+      HUB_LISTEN: ":9100" # health and metrics
+      HUB_TARGET_DIR: /target
+      HUB_BACKUP_DIR: /applier
+    secrets: [node_token_applier]
+    volumes:
+      - demo-target:/target
+      - applier-state:/applier
+    networks: [host]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+    depends_on:
+      api: {condition: service_healthy}
+      demo-init: {condition: service_completed_successfully}
+
+  # ---- remote access ----
+  # Both always run and follow settings/shared/tunnel.json; switched off, "public"
+  # answers 404 to everything and cloudflared starts nothing.
+  public:
+    <<: *hub
+    labels: {familyhub.oidc-secret: "${HUB_OIDC_SECRET_SHA:-}"}
+    profiles: [remote]
+    command: ["serve", "--listener", "public"]
+    environment:
+      <<: *api-env
+      # So that a plan made here says what a phone link will not reach.
+      HUB_BASE_URL: ${HUB_BASE_URL}
+      HUB_LISTEN: ":8081"
+      HUB_HOME_REFRESH: ${HUB_HOME_REFRESH:-30s}
+      # Public address and entity aliases: without the ha network, Home
+      # Assistant values are the last known ones.
+      HUB_SETTINGS_DIR: /settings
+      HUB_PUBLIC_STATUS_FILE: /public-status/check.json
+    secrets: [db_app_password, secret_key, oidc_client_secret]
+    volumes:
+      # Never more of settings/ than this: the rest holds tokens.
+      - ${HUB_ENV_DIR}/settings/shared:/settings/shared:ro
+      - public-status:/public-status
+      - gateway-key:/gateway-key:ro
+    # No ha or host network and no published port.
+    networks:
+      db: {}
+      gw: {}
+      edge: {aliases: [hub]}
+    depends_on:
+      gateway-key: {condition: service_completed_successfully}
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      # Given, because HUB_BASE_URL above makes it look like a private one.
+      test: ["CMD", "hubd", "healthcheck", "--url", "http://127.0.0.1:8091/healthz"]
+      <<: *health
+
+  # "hubd tunnel" runs the cloudflared binary of the hub image while remote
+  # access is on. Its state goes to api through a volume only it may write.
+  cloudflared:
+    <<: *hub
+    profiles: [remote]
+    command: ["tunnel"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":9101"
+      HUB_SETTINGS_DIR: /settings
+      HUB_TUNNEL_STATUS_FILE: /tunnel-status/status.json
+    volumes:
+      - ${HUB_ENV_DIR}/settings/shared:/settings/shared:ro
+      - ${HUB_ENV_DIR}/settings/tunnel:/settings/tunnel:ro
+      - tunnel-status:/tunnel-status
+    networks: [edge]
+    depends_on:
+      public: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  # ---- access from the home network ----
+  # Passes the calls of the Home Assistant integration to api and nothing else
+  # (internal/panelgate). It has no database, keys or settings of the Hub, and
+  # api takes from it only the token of a panel account.
+  panel-gate:
+    <<: *hub
+    profiles: [panel]
+    command: ["panel-gate"]
+    mem_limit: 64m
+    pids_limit: 64
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8474"
+      # Set when api speaks TLS itself.
+      HUB_GATE_UPSTREAM_TLS: ${HUB_TLS_CERT_FILE:-}
+    volumes: ["panel-tls:/panel-tls", "panel-cert:/panel-cert"]
+    # ./hub sets the address: every one of this computer, or the home one alone
+    # when it also has a public one.
+    ports: ["${HUB_PANEL_BIND:-127.0.0.1}:${HUB_PANEL_PORT:-8474}:8474"]
+    networks: [panel]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck", "--url", "http://127.0.0.1:8475/healthz"]
+      <<: *health
+    depends_on:
+      api: {condition: service_healthy}
+
+  # ---- keys made on first start ----
+  # The key between the Hub and its gateway (part "mcp") lives only in its volume.
+  # The key sealing stored files lives in secrets/, from where backups take it,
+  # and "api" reads a copy from its own volume: a ./hub of a release before the
+  # files does not make the file, and Compose would not create a container that
+  # mounts a missing one. So start, update and restore need no step of their own.
+  # It is never replaced: a key already there stays. config/files_key is what a
+  # restore by ./hub 1.2.0 of a newer backup leaves behind (compose/backup.sh).
+  gateway-key:
+    <<: *hub
+    labels: {familyhub.files-key: "${HUB_FILES_KEY_SHA:-}"}
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        umask 077;
+        [ -s /gateway-key/gateway_key ] ||
+        { head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n' >/gateway-key/.new &&
+        mv /gateway-key/.new /gateway-key/gateway_key; } &&
+        chown -R ${HUB_UID}:${HUB_GID} /gateway-key &&
+        { [ -s /secrets/files_key ] ||
+        { { if [ -s /config/files_key ]; then cat /config/files_key;
+        elif [ -s /files-key/files_key ]; then cat /files-key/files_key;
+        else head -c 32 /dev/urandom | base64 | tr -d '\n'; fi; } >/secrets/.files_key.new &&
+        [ "$$(wc -c </secrets/.files_key.new)" -ge 44 ] &&
+        chown ${HUB_UID}:${HUB_GID} /secrets/.files_key.new &&
+        sync /secrets/.files_key.new &&
+        mv /secrets/.files_key.new /secrets/files_key; }; } &&
+        cp /secrets/files_key /files-key/.new &&
+        mv /files-key/.new /files-key/files_key &&
+        chown -R ${HUB_UID}:${HUB_GID} /files-key
+    volumes:
+      - gateway-key:/gateway-key
+      - files-key:/files-key
+      - ${HUB_ENV_DIR}/secrets:/secrets
+      - ${HUB_ENV_DIR}/config:/config:ro
+    network_mode: none
+
+  # The only one that speaks to servers of others. The helper also connects it to
+  # the network of each local app; without it healthy, apps are stopped.
+  gateway:
+    <<: *hub
+    profiles: [mcp]
+    command: ["gateway"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8080"
+      HUB_GATEWAY_KEY_FILE: /gateway-key/gateway_key
+    volumes: ["gateway-key:/gateway-key:ro"]
+    networks: [gw, egress]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+    depends_on:
+      gateway-key: {condition: service_completed_successfully}
+
+  # The only way out of a local app, by rules the helper writes.
+  egress:
+    <<: *hub
+    profiles: [mcp]
+    command: ["egress"]
+    mem_limit: 128m
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8080"
+      HUB_EGRESS_RULES_FILE: /rules/rules.json
+    volumes: ["${HUB_ENV_DIR}/apps/rules:/rules:ro"]
+    networks: [egress]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  # ---- company realm: own database, networks, secrets and volumes ----
+  work-postgres:
+    <<: *postgres
+    profiles: [work]
+    environment:
+      POSTGRES_USER: hub
+      POSTGRES_DB: hub
+      POSTGRES_PASSWORD_FILE: /run/secrets/work_db_owner_password
+    secrets: [work_db_owner_password]
+    volumes: ["work-pgdata:/var/lib/postgresql"]
+    networks: [work-db]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "hub", "-d", "hub"]
+      <<: *health
+
+  # The company worker's credential (work_node_token) lives only in this volume.
+  # It is created on first start, so start, update and restore need no step of
+  # their own; work-migrate registers the node with it.
+  work-token:
+    <<: *hub
+    profiles: [work]
+    user: "0:0"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        umask 077;
+        [ -s /node/work_node_token ] ||
+        { { printf 'hubn_' && head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n'; } >/node/.new &&
+        mv /node/.new /node/work_node_token; } &&
+        chown -R ${HUB_UID}:${HUB_GID} /node
+    volumes: ["work-node:/node"]
+    network_mode: none
+
+  work-migrate:
+    <<: *hub
+    profiles: [work]
+    command: ["migrate"]
+    restart: "no"
+    environment:
+      <<: *env
+      HUB_OWNER_DATABASE_URL: postgres://hub@work-postgres:5432/hub?sslmode=disable
+      HUB_OWNER_DB_PASSWORD_FILE: /run/secrets/work_db_owner_password
+      HUB_APP_DB_PASSWORD_FILE: /run/secrets/work_db_app_password
+      HUB_WORK_NODE_TOKEN_PATH: /node/work_node_token
+    secrets: [work_db_owner_password, work_db_app_password]
+    volumes: ["work-node:/node:ro"]
+    networks: [work-db]
+    depends_on:
+      work-postgres: {condition: service_healthy}
+      work-token: {condition: service_completed_successfully}
+
+  work-api:
+    <<: *hub
+    profiles: [work]
+    command: ["serve", "--listener", "work"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8082"
+      HUB_BASE_URL: http://127.0.0.1:${HUB_WORK_PORT:-8472}
+      HUB_DATABASE_URL: postgres://hub_app@work-postgres:5432/hub?sslmode=disable
+      HUB_APP_DB_PASSWORD_FILE: /run/secrets/work_db_app_password
+      HUB_SECRET_KEY_FILE: /run/secrets/work_secret_key
+      HUB_ADAPTER_URL: http://work-adapter:8092
+      HUB_ADAPTER_KEY_FILE: /run/secrets/work_adapter_key
+    secrets: [work_db_app_password, work_secret_key, work_adapter_key]
+    ports: ["127.0.0.1:${HUB_WORK_PORT:-8472}:8082"]
+    networks: [work-db, work]
+    depends_on:
+      work-migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+
+  work-scheduler:
+    <<: *hub
+    labels: {familyhub.files: "${HUB_WORK_BACKUP_SHA:-}"}
+    profiles: [work]
+    entrypoint: ["sh", "/opt/familyhub/backup.sh", "loop"]
+    mem_limit: 2g
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    environment:
+      <<: *env
+      HUB_OWNER_DATABASE_URL: postgres://hub@work-postgres:5432/hub?sslmode=disable
+      HUB_OWNER_DB_PASSWORD_FILE: /run/secrets/work_db_owner_password
+      HUB_BACKUP_RECIPIENT: ${HUB_BACKUP_RECIPIENT}
+      HUB_BACKUP_KEEP: ${HUB_BACKUP_KEEP:-14}
+      HUB_BACKUP_INTERVAL: ${HUB_BACKUP_INTERVAL:-86400}
+      HUB_BACKUP_PREFIX: work
+    secrets: [work_db_owner_password]
+    # Only the work realm's own keys go into its backup.
+    volumes:
+      - ${HUB_ENV_DIR}/backups:/backups
+      - ${HUB_ENV_DIR}/secrets/work_db_app_password:/envsrc/secrets/work_db_app_password:ro
+      - ${HUB_ENV_DIR}/secrets/work_secret_key:/envsrc/secrets/work_secret_key:ro
+      - ${HUB_ENV_DIR}/secrets/work_adapter_key:/envsrc/secrets/work_adapter_key:ro
+      - ${HUB_RELEASE_DIR}/VERSION:/envsrc/VERSION:ro
+      - ${HUB_RELEASE_DIR}/compose/backup.sh:/opt/familyhub/backup.sh:ro
+    networks: [work-db]
+    depends_on:
+      work-migrate: {condition: service_completed_successfully}
+
+  work-adapter:
+    <<: *hub
+    profiles: [work]
+    command: ["work-adapter"]
+    environment:
+      <<: *env
+      HUB_LISTEN: ":8092"
+      HUB_ADAPTER_KEY_FILE: /run/secrets/work_adapter_key
+    secrets: [work_adapter_key]
+    networks: [work]
+
+  # Takes tasks from the company queue over /v1/work/* and reads through the
+  # adapter. No database, no family network, no family secret.
+  work-worker:
+    <<: *hub
+    profiles: [work]
+    command: ["work-worker"]
+    mem_limit: 128m
+    environment:
+      <<: *env
+      HUB_API_URL: http://work-api:8082
+      HUB_NODE_TOKEN_FILE: /node/work_node_token
+      HUB_ADAPTER_URL: http://work-adapter:8092
+      HUB_ADAPTER_KEY_FILE: /run/secrets/work_adapter_key
+      HUB_LISTEN: ":9100" # health
+    secrets: [work_adapter_key]
+    volumes: ["work-node:/node:ro"]
+    networks: [work]
+    healthcheck:
+      test: ["CMD", "hubd", "healthcheck"]
+      <<: *health
+    depends_on:
+      work-api: {condition: service_healthy}
+
+# Docker hands every network its own address range from a small pool, so keep
+# the number of networks at what isolation needs.
+networks:
+  db: {internal: true}
+  ha: {internal: true}
+  host: {}
+  edge: {}
+  work-db: {internal: true}
+  work: {}
+  gw: {internal: true}
+  egress: {}
+  # api and the panel gate alone.
+  panel: {}
+
+volumes:
+  pgdata: {}
+  demo-target: {}
+  applier-state: {}
+  work-pgdata: {}
+  work-node: {}
+  tunnel-status: {}
+  gateway-key: {}
+  files-key: {}
+  public-status: {}
+  panel-tls: {}
+  panel-cert: {}
+
+secrets:
+  db_owner_password: {file: "${HUB_ENV_DIR}/secrets/db_owner_password"}
+  db_app_password: {file: "${HUB_ENV_DIR}/secrets/db_app_password"}
+  secret_key: {file: "${HUB_ENV_DIR}/secrets/secret_key"}
+  adapter_key: {file: "${HUB_ENV_DIR}/secrets/adapter_key"}
+  metrics_token: {file: "${HUB_ENV_DIR}/secrets/metrics_token"}
+  oidc_client_secret: {file: "${HUB_ENV_DIR}/secrets/oidc_client_secret"}
+  node_token_simulator: {file: "${HUB_ENV_DIR}/secrets/node_token_simulator"}
+  node_token_applier: {file: "${HUB_ENV_DIR}/secrets/node_token_applier"}
+  work_db_owner_password: {file: "${HUB_ENV_DIR}/secrets/work_db_owner_password"}
+  work_db_app_password: {file: "${HUB_ENV_DIR}/secrets/work_db_app_password"}
+  work_secret_key: {file: "${HUB_ENV_DIR}/secrets/work_secret_key"}
+  work_adapter_key: {file: "${HUB_ENV_DIR}/secrets/work_adapter_key"}

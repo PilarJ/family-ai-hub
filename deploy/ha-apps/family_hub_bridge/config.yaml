@@ -1,0 +1,37 @@
+name: Family Hub Bridge
+version: "0.1.0"
+slug: family_hub_bridge
+description: Prepares configuration change proposals for Family AI Hub using Claude Code.
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+init: true
+apparmor: true
+map:
+  - type: homeassistant_config
+    read_only: true
+    path: /private/homeassistant
+options:
+  api_url: ""
+  node_token: ""
+  claude_code_oauth_token: ""
+  claude_max_turns: 25
+  claude_max_budget_usd: 1
+  claude_timeout: 10m
+  deny_keywords: []
+  auto_apply_entities: []
+schema:
+  api_url: url
+  ca_file: str?
+  node_token: password
+  claude_code_oauth_token: password
+  claude_model: str?
+  claude_max_turns: int(1,100)
+  claude_max_budget_usd: float(0.1,20)
+  claude_timeout: match(^[0-9]+[sm]$)
+  deny_keywords:
+    - str
+  auto_apply_entities:
+    - match(^[a-z_]+\.[a-z0-9_]+$)

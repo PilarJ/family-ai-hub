@@ -1,0 +1,18 @@
+/dist/
+/bin/
+# The English copy of ./hub, made by scripts/i18n/build.sh.
+/scripts/en/
+.hub-data
+/.superpowers/
+/.serena/
+/test-results/
+*.log
+.env
+.env.*
+!.env.example
+secrets/
+.DS_Store
+__pycache__/
+
+# Deny list of scripts/publish-check.sh: it names what must stay private.
+/.publish-deny

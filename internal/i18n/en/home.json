@@ -1,0 +1,12 @@
+{
+ "chybí nastavení adaptéru": "adapter settings are missing",
+ "chybí klíč adaptéru": "the adapter key is missing",
+ "Adresa Home Assistantu musí začínat http:// nebo https://, například http://192.168.1.10:8123.": "The Home Assistant address must start with http:// or https://, for example http://192.168.1.10:8123.",
+ "uloženo, pomocná kopie tokenu zatím nesouhlasí": "saved, the auxiliary copy of the token does not match yet",
+ "neplatná doba %q": "invalid duration %q",
+ "seznam entit: neplatná nebo opakovaná položka %q": "entity list: invalid or repeated item %q",
+ "Home Assistant není připojen.": "Home Assistant is not connected.",
+ "Domácnost je nedostupná a žádná dřívější hodnota není k dispozici.": "The household is unavailable and there is no earlier value.",
+ "seznam entit: %w": "entity list: %w",
+ "seznam entit: text za koncem pole": "entity list: text after the end of the array"
+}

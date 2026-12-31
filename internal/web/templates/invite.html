@@ -1,0 +1,11 @@
+{{define "content"}}{{with .Data.V}}<p class="lead">Tato pozvánka je pro účet <strong>{{.Who.DisplayName}}</strong> (přihlašovací jméno <code>{{.Who.Name}}</code>).</p>
+{{if .Resets}}<p class="error" role="alert">Účet už přihlášení má, jde tedy o jeho obnovu. Dokončením se odvolají všechna dosavadní připojení (aplikace, osobní tokeny i přihlášení v prohlížečích) a zruší se staré heslo i propojené externí účty. Aplikace potom připojte znovu.</p>{{end}}
+<form class="card" method="post" action="{{.Action}}">
+<label for="password">Nové heslo (aspoň {{.Min}} znaků)</label>
+<input id="password" type="password" name="password" autocomplete="new-password" minlength="{{.Min}}" required>
+<label for="password2">Heslo znovu</label>
+<input id="password2" type="password" name="password2" autocomplete="new-password" minlength="{{.Min}}" required>
+<button>Nastavit heslo a přihlásit</button>
+</form>
+{{if .External}}<p><a class="button secondary" href="{{.External}}">Přihlásit přes externího poskytovatele</a></p>{{end}}
+<p class="hint">Pokud to nejste vy, stránku zavřete. Otevření odkazu pozvánku nespotřebuje.</p>{{end}}{{end}}

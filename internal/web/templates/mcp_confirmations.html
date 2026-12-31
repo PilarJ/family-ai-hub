@@ -1,0 +1,8 @@
+{{define "content"}}
+<p><a href="/connections">← Připojení</a></p>
+{{template "reach" .Data.V.LocalOnly}}
+{{if .Data.V.Rows}}<ul class="list">{{range .Data.V.Rows}}<li><a href="/connections/mcp/confirmations/{{.ID}}">
+<span class="tag {{.Tone}}">{{.Label}}</span> <strong>{{listed .Server}}</strong> <code>{{listed .Tool}}</code>
+<span class="meta">{{listed .Member}} · {{local .Created}}{{if eq .State "waiting"}} · platí do {{local .Expires}}{{end}}</span>
+</a></li>{{end}}</ul>{{else}}<p class="empty">Nic nečeká.</p>{{end}}
+{{end}}

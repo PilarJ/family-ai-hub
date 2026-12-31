@@ -1,0 +1,31 @@
+# Local speech services for Home Assistant Assist (Wyoming protocol).
+# Wyoming has NO authentication. The default binds to loopback only; set
+# VOICE_BIND to the private LAN address of the Studio when Home Assistant runs
+# on another machine, and never expose these ports to the internet.
+#
+#   VOICE_BIND=192.168.1.20 docker compose -f voice.compose.yaml up -d
+#   docker compose -f voice.compose.yaml down
+#
+# In a Docker VM on macOS both services run on the CPU (no Metal).
+name: familyhub-voice
+
+services:
+  whisper:
+    image: rhasspy/wyoming-whisper:3.13.0@sha256:7f7a34703ccf5ba6bb9343be6c9194caa9422ef2be0cdadb2ea577f092b3dfdd
+    command: ["--model", "${WHISPER_MODEL:-small-int8}", "--language", "cs"]
+    ports: ["${VOICE_BIND:-127.0.0.1}:10300:10300"]
+    volumes: ["whisper-data:/data"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  piper:
+    image: rhasspy/wyoming-piper:2.5.7@sha256:c20e2b4db66e4deafab706bc9200243f6848e87d42e17aa9c7c22b7f8b9d7020
+    command: ["--voice", "${PIPER_VOICE:-cs_CZ-jirka-medium}"]
+    ports: ["${VOICE_BIND:-127.0.0.1}:10200:10200"]
+    volumes: ["piper-data:/data"]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  whisper-data: {}
+  piper-data: {}

@@ -1,0 +1,16 @@
+{{define "content"}}{{with .Data.V}}
+<p class="notice">Zkopírujte si příkaz teď. Po odchodu ze stránky už token nezobrazíme.</p>
+<p>Token pro <strong>{{.Name}}</strong></p>
+<pre class="secret" tabindex="0">{{.Token}}</pre>
+{{if .Base}}<h2>Připojení Claude Code na tomto počítači</h2>
+<ol>
+<li>Otevřete aplikaci Terminál.</li>
+<li>Vložte celý tento příkaz a potvrďte klávesou Enter:
+<pre class="secret" tabindex="0">claude mcp add --transport http --scope user family-hub {{.Base}}/mcp --header "Authorization: Bearer {{.Token}}"</pre></li>
+<li>Ověřte připojení; u <code>family-hub</code> má stát <code>✔ Connected</code>:
+<pre class="secret" tabindex="0">claude mcp list</pre></li>
+</ol>
+<p class="hint">Odpojíte příkazem <code>claude mcp remove family-hub</code> a odvoláním tokenu na stránce Připojení.</p>{{end}}
+<p class="hint">Token neukládejte do repozitáře. Platí jen v domácí síti.</p>
+<p><a class="button" href="/connections">Hotovo</a></p>
+{{end}}{{end}}

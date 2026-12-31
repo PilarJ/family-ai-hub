@@ -1,0 +1,172 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Spárovat s Family AI Hubem",
+        "description": "Účet panelu a jeho token vytvoříte v Hubu v části Nástěnka v Home Assistantu.",
+        "data": {
+          "url": "Adresa Hubu",
+          "token": "Token panelu",
+          "allow_insecure": "Povolit nešifrované HTTP (token jde sítí čitelně)"
+        },
+        "data_description": {
+          "url": "Přesně ta adresa, kterou Hub ukazuje na stránce nástěnky."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Přihlásit znovu",
+        "description": "Token nebo certifikát Hubu už neplatí.",
+        "data": {
+          "url": "Adresa Hubu",
+          "token": "Token panelu",
+          "allow_insecure": "Povolit nešifrované HTTP (token jde sítí čitelně)"
+        },
+        "data_description": {
+          "url": "Přesně ta adresa, kterou Hub ukazuje na stránce nástěnky."
+        }
+      },
+      "reconfigure": {
+        "title": "Změnit připojení",
+        "description": "Účet panelu a jeho token vytvoříte v Hubu v části Nástěnka v Home Assistantu.",
+        "data": {
+          "url": "Adresa Hubu",
+          "token": "Token panelu",
+          "allow_insecure": "Povolit nešifrované HTTP (token jde sítí čitelně)"
+        },
+        "data_description": {
+          "url": "Přesně ta adresa, kterou Hub ukazuje na stránce nástěnky."
+        }
+      },
+      "fingerprint": {
+        "title": "Porovnejte certifikát",
+        "description": "Certifikát Hubu vydala jeho vlastní autorita. Pokračujte jen, když se otisk SHA-256 shoduje s tím na stránce nástěnky v Hubu:\n\n{fingerprint}"
+      }
+    },
+    "error": {
+      "invalid_url": "Zadejte adresu ve tvaru https://hub.local:8470, bez cesty.",
+      "insecure": "Nešifrované HTTP je potřeba výslovně povolit níže.",
+      "invalid_auth": "Hub token odmítl.",
+      "certificate": "Certifikát je jiný než potvrzený.",
+      "cannot_connect": "Hub na této adrese neodpovídá."
+    },
+    "abort": {
+      "not_panel": "Token nepatří účtu panelu. Osobní token integrace nepřijme.",
+      "already_configured": "Tento panel už je nastavený.",
+      "other_account": "Token patří jinému panelu.",
+      "reauth_successful": "Přihlášení obnoveno.",
+      "reconfigure_successful": "Připojení změněno."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Volitelné části",
+        "data": {
+          "appliances": "Spotřebiče pro doporučený start"
+        },
+        "data_description": {
+          "appliances": "Názvy z Hubu oddělené čárkou; prázdné = bez senzoru."
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "family": {
+        "name": "Rodina"
+      },
+      "shopping": {
+        "name": "Nákupy"
+      }
+    },
+    "calendar": {
+      "events": {
+        "name": "Události"
+      },
+      "terms": {
+        "name": "Termíny"
+      }
+    },
+    "sensor": {
+      "tasks_today": {
+        "name": "Úkoly dnes"
+      },
+      "tasks_overdue": {
+        "name": "Po termínu"
+      },
+      "next_due": {
+        "name": "Další termín"
+      },
+      "service_due": {
+        "name": "Servis do 30 dnů"
+      },
+      "expiries": {
+        "name": "Platnosti do 30 dnů"
+      },
+      "payments": {
+        "name": "Platby do 30 dnů"
+      },
+      "memories": {
+        "name": "Vzpomínky dnes"
+      },
+      "energy_start": {
+        "name": "Doporučený start"
+      },
+      "last_sync": {
+        "name": "Poslední synchronizace"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Hub online"
+      }
+    }
+  },
+  "exceptions": {
+    "no_answer": {
+      "message": "Hub neodpovídá."
+    },
+    "certificate_changed": {
+      "message": "Certifikát Hubu se změnil."
+    },
+    "certificate_untrusted": {
+      "message": "Certifikát Hubu není důvěryhodný."
+    },
+    "unreadable_answer": {
+      "message": "Hub odpověděl nesrozumitelně."
+    },
+    "refused": {
+      "message": "Hub odmítl požadavek ({status})."
+    },
+    "too_many_events": {
+      "message": "Událostí je v období tolik, že kalendář nejde načíst celý."
+    },
+    "unexpected_answer": {
+      "message": "Neočekávaná odpověď Hubu."
+    },
+    "calendar_unavailable": {
+      "message": "Kalendář teď není k dispozici: Hub neodpovídá, nebo ho pro nástěnku nezveřejňuje."
+    },
+    "too_many_terms": {
+      "message": "Termínů je tolik, že období nejde ukázat celé. Zvolte kratší."
+    },
+    "item_gone": {
+      "message": "Položka už na seznamu není."
+    },
+    "note_only_in_hub": {
+      "message": "Poznámka se píše jen v Hubu."
+    },
+    "item_changed": {
+      "message": "Položka se mezitím v Hubu změnila. Text se z nástěnky nemění; zkontrolujte ji a zkuste to znovu."
+    },
+    "due_changed": {
+      "message": "Termín se mezitím v Hubu změnil. Z nástěnky se nemění; zkontrolujte položku a zkuste to znovu."
+    },
+    "cannot_reopen": {
+      "message": "Splněný úkol se z nástěnky nedá znovu otevřít."
+    },
+    "each_ticks_own": {
+      "message": "Tenhle úkol plní každý zvlášť, odškrtne si ho sám v Hubu."
+    }
+  }
+}

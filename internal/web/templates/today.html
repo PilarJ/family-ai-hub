@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data.V}}
+{{range .Cards}}<section class="card">
+<h2><a href="{{.Href}}">{{.Title}}</a></h2>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}{{with .Heading}}<li><h3>{{.}}</h3></li>{{end}}<li>
+<div>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{if .Meta}} <span class="meta{{if .Tone}} tone-{{.Tone}}{{end}}">{{.Meta}}</span>{{end}}</div>
+{{if .Action}}<form method="post" action="{{.Action}}">{{requestKey}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button class="secondary">{{.ActionLabel}}<span class="sr"> {{.Text}}</span></button></form>{{end}}
+</li>{{end}}</ul>{{else}}<p class="empty">{{.Empty}}</p>{{end}}{{with .Note}}<p class="meta">{{.}}</p>{{end}}
+{{with .Quick}}<details><summary>Přidat úkol</summary>{{template "quickadd" .}}</details>{{end}}
+</section>
+{{else}}<p class="lead">{{if .Any}}Na dnešek tu nic není.{{else}}Zatím není zapnutý žádný modul.{{end}}</p>{{end}}
+{{if .Owner}}<p class="hint"><a href="/settings/modules">Vybrat moduly</a></p>{{end}}
+{{end}}{{end}}

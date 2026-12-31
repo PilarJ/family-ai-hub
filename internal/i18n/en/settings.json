@@ -1,0 +1,12 @@
+{
+ "%s: soubor je příliš velký": "%s: the file is too large",
+ "Vyberte ruční nebo automatickou aktualizaci.": "Choose manual or automatic updating.",
+ "Časy zadejte ve tvaru 03:00.": "Enter times as 03:00.",
+ "Začátek a konec okna se musí lišit.": "The start and end of the window must differ.",
+ "neplatná verze v požadavku": "invalid version in the request",
+ "%s: soubor je poškozený": "%s: the file is damaged",
+ "adresa a token Home Assistantu k sobě nepatří": "the Home Assistant address and token do not belong together",
+ "chybí token Home Assistantu": "the Home Assistant token is missing",
+ "Veřejná adresa musí mít tvar https://jméno.doména, bez cesty a portu.": "The public address must have the form https://name.domain, without a path or port.",
+ "To nevypadá jako token tunelu. Zkopírujte dlouhý řetězec začínající eyJ.": "That does not look like a tunnel token. Copy the long string starting with eyJ."
+}

@@ -1,0 +1,23 @@
+# One file content per line: what it means, a tab, the content as printf %b prints it.
+# The Go reader (tunnel_strict_test.go) and ./hub (hub-test.sh) read this table:
+# on, off, or broken (Go refuses the file, ./hub says it cannot tell).
+on	{"public_url":"https://hub.example.cz","enabled":true}
+on	{\n  "public_url": "https://hub.example.cz",\n  "enabled": true\n}\n
+on	{"public_url":"https://Hub.Example.cz","enabled":true}
+off	{"public_url":"https://hub.example.cz","enabled":false}
+off	{\n  "public_url": "",\n  "enabled": false\n}\n
+broken	{"Public_URL":"https://evil.example.com","Enabled":true}
+broken	{"public_url":"https://hub.example.cz","Enabled":true}
+broken	{"public_url":"https://hub.example.cz","enabled":false,"ENABLED":true}
+broken	{"public_url":"https://hub.example.cz","enabled":true,"enabled":false}
+broken	{"public_url":"https://hub.example.cz","enabled":false,"x":{"enabled":true}}
+broken	{"public_url":"https://hub.example.cz","\\u0065nabled":true}
+broken	{"enabled":true,"public_url":"https://hub.example.cz"}
+broken	{"public_url":"https://hub.example.cz/","enabled":true}
+broken	{"public_url":" https://hub.example.cz","enabled":true}
+broken	{"public_url":"https://hub. example.cz","enabled":true}
+broken	{"public_url":"","enabled":true}
+broken	{"public_url":"https://hub.example.cz","enabled":true}x
+broken	{"public_url":"https://hub.example.cz","enabled":tr\nue}
+broken	{"public_url":"https://hub.example.cz","enabled":true}\000
+broken	\377

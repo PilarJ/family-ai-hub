@@ -1,0 +1,38 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card">
+<h2>Teď</h2>
+<p>{{.Status.Outlook}}</p>
+{{if .Final}}<p>Konečná cena teď: {{range $i, $p := .Final}}{{if $i}}, {{end}}{{$p}}{{end}}.</p>{{end}}
+{{if .Values}}<ul class="plainlist lines">{{range .Values}}<li><div>{{.Label}} <span class="meta{{if .Problem}} tone-warn{{end}}">{{.Text}}{{with .At}} · {{local .}}{{end}}</span></div></li>{{end}}</ul>{{end}}
+{{if .Status.Missing}}<p class="hint">Chybí: {{range $i, $m := .Status.Missing}}{{if $i}}; {{end}}{{$m}}{{end}}.</p>{{end}}
+</section>
+
+<section class="card">
+<h2>Kdy spustit</h2>
+{{if .Appliances}}<form method="get" action="/energy">
+{{$all := .Appliances}}{{range $i, $chosen := .Chosen}}<label for="a{{$i}}">{{if $i}}Potom (nepovinné){{else}}Spotřebič{{end}}</label>
+<select id="a{{$i}}" name="appliance"><option value="">—</option>{{range $all}}<option value="{{.Title}}"{{if eq .Title $chosen}} selected{{end}}>{{.Title}} ({{.Minutes}} min)</option>{{end}}</select>
+{{end}}<label for="deadline">Hotovo do (HH:MM dnes, nebo datum a čas; prázdné = 24 hodin)</label>
+<input id="deadline" name="deadline" value="{{.Deadline}}" placeholder="20:00" maxlength="20">
+<label for="gap">Pauza mezi spotřebiči (minuty)</label>
+<input id="gap" name="gap" value="{{.Gap}}" inputmode="numeric" maxlength="4">
+<button>Poradit</button>
+</form>{{else}}<p class="empty">Zatím není založený žádný spotřebič.</p>{{end}}
+</section>
+
+{{if .Advice}}<section class="card">
+<h2>Doporučení</h2>
+{{if not .Advice.Possible}}<p class="notice">Vhodný čas se nenašel: {{.Advice.Why}}</p>{{end}}
+{{$v := .}}<ul class="plainlist lines">{{range $i, $w := .Windows}}<li>
+<div><strong>{{.Name}}</strong>: {{.Line}}</div>
+{{if and $v.CanRemind (ne .Name (t "Co nejdřív"))}}<form method="post" action="/energy/remind">{{range $v.Chosen}}<input type="hidden" name="appliance" value="{{.}}">{{end}}<input type="hidden" name="deadline" value="{{$v.Deadline}}"><input type="hidden" name="gap" value="{{$v.Gap}}">{{range .Starts}}<input type="hidden" name="starts" value="{{.}}">{{end}}<input type="hidden" name="request_id" value="{{$v.RequestID}}-{{$i}}"><button class="secondary">Připomenout<span class="sr"> {{.Line}}</span></button></form>{{end}}
+</li>{{end}}</ul>
+{{if .Saving}}<p>Proti startu co nejdřív ušetříte asi {{.Saving}} Kč.</p>{{end}}
+{{with .Advice.CostBasis}}<p class="hint">Odhad ceny: {{.}}.</p>{{end}}
+{{if .Advice.Missing}}<p class="hint">Chybí: {{range $i, $m := .Advice.Missing}}{{if $i}}; {{end}}{{$m}}{{end}}.</p>{{end}}
+{{if .Advice.Assumptions}}<details><summary>Z čeho vycházím</summary><ul>{{range .Advice.Assumptions}}<li>{{.}}</li>{{end}}</ul></details>{{end}}
+</section>{{end}}
+
+<p class="hint">Hub jen radí a nic nezapíná. Změny automatizací procházejí schvalováním.</p>
+<p><a href="/energy/appliances">Spotřebiče</a>{{if .Owner}} · <a href="/energy/config">Nastavení energie</a>{{end}}</p>
+{{end}}{{end}}

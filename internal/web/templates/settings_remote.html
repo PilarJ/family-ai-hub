@@ -1,0 +1,72 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings">← Nastavení</a></p>
+{{if .Demo}}<p class="notice">Toto je demo. Demo se do internetu nevystavuje, vzdálený přístup tu proto zapnout nejde.</p>
+{{else}}
+{{if .Broken}}<p class="error" role="alert">Uložené nastavení je poškozené. Platí poslední funkční stav; vypněte a zapněte přístup znovu.</p>{{end}}
+
+{{template "signin" .}}
+{{if .Enabled}}<section class="card">
+<h2>Stav</h2>
+<p><span class="tag {{.Tone}}" role="status">{{.State}}</span> {{.URL}}</p>
+<p><a href="/settings/remote">Obnovit stav</a></p>
+<p class="hint">Připojení trvá asi minutu. Když se nedaří, zkontrolujte token a trasu v Cloudflare.</p>
+</section>
+
+<section class="card">
+<h2>Připojení Claude (web a telefon)</h2>
+<p>Adresa pro konektor:</p>
+<pre class="secret" tabindex="0">{{.MCP}}</pre>
+<ol>
+<li>Na počítači otevřete <a href="https://claude.ai/customize/connectors" rel="noreferrer">claude.ai/customize/connectors</a>.</li>
+<li>Zvolte <strong>Add</strong> a pak <strong>Add custom connector</strong>.</li>
+<li>Vložte adresu a pokračujte tlačítkem <strong>Continue</strong>.</li>
+<li>Nabídnuté přihlášení (OAuth) neměňte a potvrďte <strong>Add</strong>.</li>
+<li>Zvolte <strong>Connect</strong>, v přihlášení Hubu zadejte své jméno a heslo a potvrďte souhlas.</li>
+<li>Konektor pak můžete používat i v aplikaci Claude v telefonu.</li>
+</ol>
+<p class="hint">Bezplatný účet Claude smí mít jeden vlastní konektor. V týmovém nebo firemním účtu ho přidává vlastník organizace v <em>Organization settings &gt; Connectors</em>.</p>
+</section>
+
+<form class="card" method="post" action="/settings/remote/disable">
+<h2>Vypnout</h2>
+<p>Hub bude hned dostupný jen doma a token tunelu smažeme.</p>
+<button class="danger">Vypnout vzdálený přístup</button>
+</form>
+
+<details><summary>Vyměnit token</summary>
+<form method="post" action="/settings/remote/token">
+<label for="new_token">Nový token z Cloudflare</label>
+<input id="new_token" name="token" type="password" autocomplete="off" autocapitalize="none" required>
+{{if not .External}}<label for="token_password">Vaše heslo do Hubu</label>
+<input id="token_password" name="password" type="password" autocomplete="current-password" required>{{end}}
+<button>Použít nový token</button>
+</form>
+</details>
+<details><summary>Změnit veřejnou adresu</summary>
+{{else}}
+<p class="notice"><strong>Po zapnutí bude přihlašovací stránka vašeho Hubu dostupná z celého internetu.</strong> Kdokoli ji může zkoušet. Chrání ji hesla rodiny (nejméně 12 znaků, volte dlouhá a jinde nepoužitá) a Hub zkoušení brzdí: po pěti chybných heslech za sebou účet z internetu na chvíli zablokuje (nejprve na minutu, potom déle, nejvýš na 15 minut) a z jedné adresy dovolí jen několik pokusů za minutu. Přihlášení doma to nezablokuje. Správa, nastavení a domácí síť zůstávají jen doma.</p>
+<h2>Připravte v Cloudflare</h2>
+<p>Potřebujete účet Cloudflare a v něm svou doménu.</p>
+<ol>
+<li>V administraci Cloudflare otevřete <strong>Networking &gt; Tunnels</strong>, zvolte <strong>Create a tunnel</strong>, tunel pojmenujte (třeba <code>family-hub</code>) a potvrďte <strong>Create Tunnel</strong>.</li>
+<li>Z nabízeného příkazu zkopírujte dlouhý <strong>token</strong> (začíná <code>eyJ</code>). Příkaz nespouštějte, o spojení se postará Hub.</li>
+<li>U tunelu otevřete kartu <strong>Routes</strong>, zvolte <strong>Add route &gt; Published application</strong>, vyplňte subdoménu a vyberte doménu (např. <code>hub.example.cz</code>).</li>
+<li>Do pole <strong>Service URL</strong> napište přesně <code>http://hub:8081</code> a potvrďte <strong>Add route</strong>.</li>
+<li>Cloudflare Access pro tuto adresu nezapínejte, aplikace Claude by se nepřipojila.</li>
+</ol>
+<p class="hint">Názvy tlačítek v Cloudflare se mohou časem lišit.</p>
+{{end}}
+<form class="card" method="post" action="/settings/remote">
+<label for="public_url">Veřejná adresa</label>
+<input id="public_url" name="public_url" type="url" inputmode="url" autocapitalize="none" required value="{{.Input}}" placeholder="https://hub.example.cz">
+<label for="token">Token tunelu</label>
+<input id="token" name="token" type="password" autocomplete="off" autocapitalize="none"{{if not .HasToken}} required{{end}}>
+{{if .HasToken}}<p class="hint">Token je <strong>uložen</strong>. Pole nechte prázdné, pokud ho neměníte.</p>{{end}}
+{{if not .External}}<label for="password">Vaše heslo do Hubu</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>{{end}}
+<label class="check"><input type="checkbox" name="sure" value="1" required> Rozumím, že přihlášení bude dostupné z internetu</label>
+<button>{{if .Enabled}}Uložit adresu{{else}}Zapnout vzdálený přístup{{end}}</button>
+</form>
+{{if .Enabled}}</details>{{end}}
+{{end}}
+{{end}}{{end}}

@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/energy">← Energie</a></p>
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div><a href="/energy/appliances/{{.ID}}">{{.Title}}</a> <span class="meta">{{.Minutes}} min{{if .Phase}} · {{.Phase}}{{end}}</span></div></li>{{end}}</ul>{{else}}<p class="empty">Zatím tu nic není.</p>{{end}}
+{{if .Owner}}<form class="card" method="post" action="/energy/appliances">{{requestKey}}
+<h2>Nový spotřebič</h2>
+<label for="name">Název</label><input id="name" name="name" maxlength="100" required placeholder="např. pračka">
+<label for="profile">Průběh příkonu (minuty x kW, úseky oddělte mezerou)</label><input id="profile" name="profile" maxlength="500" required placeholder="např. 15x2 75x0,3">
+<label for="min_run">Nejkratší doba chodu v minutách (nepovinné)</label><input id="min_run" name="min_run" inputmode="numeric" maxlength="4">
+<label for="phase">Fáze</label><select id="phase" name="phase">{{range .Phases}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+<button>Přidat</button>
+</form>{{else}}<p class="hint">Spotřebiče upravuje vlastník Hubu.</p>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data.V}}
+<p>Tahle změna se týká přihlášení nebo práv, proto ji potvrzujete znovu.</p>
+{{if and .External (not .Recent)}}{{template "signin" .}}
+<p class="hint">Po přihlášení změnu odešlete ještě jednou. Když vás to vrací stále sem, poskytovatel přihlášení neposílá čas přihlášení{{if .Command}} a změnu je potřeba udělat v terminálu (<code>{{.Command}}</code>){{else}} a tuhle změnu s ním provést nejde{{end}}.</p>
+<p><a class="button secondary" href="{{.Back}}">Zpět</a></p>
+{{else}}<form method="post" action="{{.Action}}">
+{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{end}}{{if not .External}}<label for="password">Vaše heslo do Hubu</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required autofocus>{{end}}
+<div class="actions"><button>Potvrdit</button> <a class="button secondary" href="{{.Back}}">Zpět</a></div>
+</form>{{end}}
+{{end}}{{end}}

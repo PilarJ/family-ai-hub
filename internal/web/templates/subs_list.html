@@ -1,0 +1,36 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+{{if .List.Equivalents}}<section class="card"><h2>Přepočet běžících</h2>
+<ul class="plainlist">{{range .List.Equivalents}}<li>{{$v.Money .Monthly .Currency}} měsíčně, {{$v.Money .Yearly .Currency}} ročně</li>{{end}}</ul>
+<p class="hint">Jde o přepočet, ne o skutečné platby. Různé měny se nesčítají.</p></section>{{end}}
+
+<h2>{{if .Ended}}Ukončené{{else}}Služby{{end}}</h2>
+{{if .List.Items}}<ul class="list">{{range .List.Items}}<li><a href="/subs/{{.ID}}">{{seen .Title}}
+<span class="meta">{{$v.Money .Amount .Currency}} {{.PeriodText}}{{if .NextPayment}} · další platba {{$v.Day .NextPayment}}{{end}}{{if .CancelBy}} · zrušit do {{$v.Day .CancelBy}}{{end}}</span>
+<span class="tag">{{$v.CategoryName .Category}}</span>{{if eq .Status "paused"}}<span class="tag warn">Pozastaveno</span>{{end}}{{if .InTrial}}<span class="tag warn">Zkušební období</span>{{end}}<span class="tag">{{.Visibility}}</span></a></li>{{end}}</ul>
+{{else}}<p class="empty">Nic tu není.</p>{{end}}
+<p>{{if .Ended}}<a href="/subs">Běžící</a>{{else}}<a href="/subs?ended=1">Ukončené</a>{{end}}</p>
+
+{{if not .Ended}}<h2>Platby do roka</h2>
+{{with .Calendar}}{{if .Payments}}<div class="scroll"><table class="stack"><thead><tr><th>Den</th><th>Služba</th><th>Částka</th></tr></thead>
+<tbody>{{range .Payments}}<tr><td data-label="Den">{{$v.Date .Date}}</td><td data-label="Služba"><a href="/subs/{{.ID}}">{{seen .Service}}</a>{{if not .AutoRenew}} <span class="tag">platí se ručně</span>{{end}}</td><td data-label="Částka">{{$v.Money .Amount .Currency}}</td></tr>{{end}}</tbody></table></div>
+<p>Celkem za rok: {{range $i, $t := .Totals}}{{if $i}} a {{end}}{{$v.Money $t.Amount $t.Currency}}{{end}}.</p>{{else}}<p class="empty">Žádné platby.</p>{{end}}{{end}}{{end}}
+
+{{if .CanWrite}}<details{{if not .List.Items}} open{{end}}><summary>Přidat předplatné</summary>
+<form method="post" action="/subs">
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Služba <input name="service" required maxlength="300"></label>
+<label class="field">Částka <input name="amount" required inputmode="decimal"></label>
+<label class="field">Měna <input name="currency" value="CZK" maxlength="3" required></label>
+<label class="field">Jak často <select name="period">{{range .Periods}}<option value="{{.Key}}"{{if eq .Key "monthly"}} selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+<label class="field">Nejbližší platba <input type="date" name="next_payment"></label>
+<label class="field">Kdo to uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{if eq .Kind "private"}}{{privateLabel}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>
+<label class="field">Druh <select name="category">{{range .Categories}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select></label>
+<label class="check"><input type="checkbox" name="auto_renew" value="1" checked> Obnovuje se samo</label>
+<label class="field">Zkušební období do <input type="date" name="trial_end"></label>
+<label class="field">Poslední den pro zrušení <input type="date" name="cancel_by"></label>
+<label class="field">Odkaz na správu <input type="url" name="manage_url" maxlength="500"></label>
+<label class="field">Poznámka <textarea name="note" rows="2" maxlength="2000"></textarea></label>
+<p class="hint">Hub jen eviduje a připomíná. Nic neplatí ani neruší.</p>
+<div class="actions"><button>Přidat</button></div>
+</form></details>{{end}}
+{{end}}{{end}}

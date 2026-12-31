@@ -1,0 +1,56 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card">
+<p class="lead">{{.Event.When}}{{if eq .Event.Status "cancelled"}} <span class="meta tone-bad">zrušeno</span>{{end}}</p>
+{{if .Event.Repeats}}<p>Opakování: {{.Event.Repeats}}</p>{{end}}
+{{if .Event.Place}}<p>Místo: {{.Event.Place}}</p>{{end}}
+{{if .Event.People}}<p>Pro: {{range $i, $p := .Event.People}}{{if $i}}, {{end}}{{$p}}{{end}}</p>{{end}}
+{{if .Event.Pickup}}<p>Vyzvedává: {{.Event.Pickup}}</p>{{end}}
+{{if .Event.Note}}<p class="pre">{{.Event.Note}}</p>{{end}}
+<p class="meta">Kalendář {{.Event.Calendar}}, vidí: {{.Event.Visibility}}</p>
+{{if .Event.Locked}}<p class="notice">Tato událost přišla z kalendáře, do kterého Hub nezapisuje. Změňte ji tam.</p>{{end}}
+{{if .TaskTitle}}<p>Čas je zablokovaný na úkol „{{.TaskTitle}}“{{if .TaskDue}} (termín {{.TaskDue}}){{end}}.</p>{{end}}
+{{if .Event.Reminder.Warning}}<p class="notice">{{.Event.Reminder.Warning}}</p>{{end}}
+</section>
+{{if .Dropped}}<section class="card"><h2>Výjimky, které v nové sérii neplatí</h2>
+<ul class="plainlist lines">{{range .Dropped}}<li><div>{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}</div></li>{{end}}</ul></section>{{end}}
+{{if .Event.ConflictsUnknown}}<p class="meta">Překryvy nejsou ověřené všechny, událostí je příliš mnoho.</p>{{end}}
+{{if .Event.Conflicts}}<section class="card"><h2>Překrývá se</h2>
+<ul class="plainlist lines">{{range .Event.Conflicts}}<li><div><a href="/events/{{.ID}}">{{.Title}}</a> <span class="meta">{{.When}}</span></div></li>{{end}}</ul></section>{{end}}
+{{if .CanEdit}}
+<details class="card"><summary>Upravit</summary>
+<form method="post" action="/events/{{.Event.ID}}">
+<input type="hidden" name="version" value="{{.Event.Version}}">
+<input type="hidden" name="occurrence" value="{{.Event.Occurrence}}">
+{{with .Form}}<input type="hidden" name="orig_date" value="{{.Date}}"><input type="hidden" name="orig_time" value="{{.Time}}">
+<input type="hidden" name="orig_end_date" value="{{.EndDate}}"><input type="hidden" name="orig_end_time" value="{{.EndTime}}">
+<input type="hidden" name="orig_remind" value="{{.Remind}}">{{if .Quiet}}<input type="hidden" name="orig_quiet" value="1">{{end}}
+<label class="field">Název<input name="title" value="{{.Title}}" maxlength="300" required></label>
+<label class="field">Den<input type="date" name="date" value="{{.Date}}" required></label>
+<label class="field">Čas od<input type="time" name="time" value="{{.Time}}"></label>
+<label class="field">Poslední den<input type="date" name="end_date" value="{{.EndDate}}"></label>
+<label class="field">Čas do<input type="time" name="end_time" value="{{.EndTime}}"></label>
+<label class="field">Místo<input name="place" value="{{.Place}}" maxlength="300"></label>
+<label class="field">Pro koho<input name="people" value="{{.People}}" autocapitalize="none"></label>
+<label class="field">Kdo vyzvedává<input name="pickup" value="{{.Pickup}}" maxlength="100" autocapitalize="none"></label>
+<label class="field">Poznámka<textarea name="note" rows="3" maxlength="4000">
+{{.Note}}</textarea></label>
+<label class="check"><input type="checkbox" name="prepare" value="1"{{if .Prepare}} checked{{end}}> Den předem založit úkol na přípravu</label>
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if .Quiet}} checked{{end}}> Citlivé</label>{{end}}
+<label class="field">Upozornění<select name="remind">{{range .RemindOptions}}<option value="{{.Value}}"{{if eq .Value $.Data.V.Form.Remind}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+{{if .Series}}<label class="field">Změnit<select name="scope">{{if .Event.Occurrence}}<option value="this">jen tento výskyt</option><option value="future">tento a další</option>{{end}}<option value="all">celou sérii</option></select></label>{{end}}
+{{if not .Event.SeriesID}}<label class="field">Nové opakování<select name="repeat">{{range .RepeatOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Opakovat do<input type="date" name="until"></label>{{end}}
+{{if .TaskTitle}}<label class="check"><input type="checkbox" name="move_task" value="1"> Posunout i termín úkolu</label>{{end}}
+<button>Uložit změny</button>
+</form></details>
+<details class="card"><summary>Zrušit událost</summary>
+<form method="post" action="/events/{{.Event.ID}}/cancel">
+<input type="hidden" name="version" value="{{.Event.Version}}">
+<input type="hidden" name="occurrence" value="{{.Event.Occurrence}}">
+{{if .Series}}<label class="field">Zrušit<select name="scope">{{if .Event.Occurrence}}<option value="this">jen tento výskyt</option><option value="future">tento a další</option>{{end}}<option value="all">celou sérii</option></select></label>{{end}}
+<label class="check"><input type="checkbox" name="sure" value="1" required> Opravdu zrušit{{if .TaskTitle}} (úkol zůstane){{end}}</label>
+<button class="danger">Zrušit událost</button>
+</form></details>
+{{end}}
+<p><a href="/calendar">Zpět do kalendáře</a></p>
+{{end}}{{end}}

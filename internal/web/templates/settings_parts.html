@@ -1,0 +1,21 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings">← Nastavení</a></p>
+<p>Zapněte jen to, co používáte. Vypnutá část zmizí z nabídky a z nástrojů pro AI; uložená data zůstanou.</p>
+{{if .Busy}}<p class="notice" role="status">Probíhá operace na počítači s Hubem. Stránka se obnovuje sama.</p>{{end}}
+{{with .Status.Last}}{{if eq .Action "parts"}}{{if ne .Result "ok"}}<p class="error" role="alert">Poslední změna částí se nepovedla. {{.Message}}</p>{{end}}{{end}}{{end}}
+
+<form class="card" method="post" action="/settings/parts">
+<label class="check"><input type="checkbox" name="home" value="1"{{if .Parts.Home}} checked{{end}}> <span><strong>Home Assistant</strong>: Hub čte vybrané hodnoty z domácnosti</span></label>
+<label class="check"><input type="checkbox" name="studio" value="1"{{if .Parts.Studio}} checked{{end}}> <span><strong>Vývoj na vlastním počítači</strong>: úkoly s návrhem změny v kódu</span></label>
+<label class="check"><input type="checkbox" name="company" value="1"{{if .Parts.Company}} checked{{end}}> <span><strong>Firemní část</strong>: oddělený prostor s přehledem faktur</span></label>
+<label class="check"><input type="checkbox" name="mcp" value="1"{{if .Parts.MCP}} checked{{end}}> <span><strong>Servery pro AI (MCP)</strong>: nástroje cizích serverů pro vybrané členy rodiny</span></label>
+<p class="hint">Firemní část a MCP servery spouští a zastavuje pomocník na počítači s Hubem{{if not .Running}}, který teď neběží (<code>./hub update-agent enable</code>){{end}}. Vypnout servery pro AI jde i bez něj.</p>
+<button>Uložit</button>
+</form>
+
+<section class="card">
+<h2>Vzdálený přístup</h2>
+<p>{{if .Remote.Demo}}V demu zapnout nejde.{{else if .Remote.Enabled}}<span class="tag good">zapnutý</span> {{.Remote.URL}}{{else}}<span class="tag">vypnutý</span>{{end}}</p>
+<p><a class="button secondary" href="/settings/remote">Nastavit</a></p>
+</section>
+{{end}}{{end}}

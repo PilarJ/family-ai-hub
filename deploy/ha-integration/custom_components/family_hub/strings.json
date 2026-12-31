@@ -1,0 +1,172 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Pair with Family AI Hub",
+        "description": "Create the dashboard account and its token in the Hub under Settings, Panel in Home Assistant.",
+        "data": {
+          "url": "Hub address",
+          "token": "Panel token",
+          "allow_insecure": "Allow plain HTTP (the token travels unencrypted)"
+        },
+        "data_description": {
+          "url": "Exactly the address the Hub shows on its panel page."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The token or the certificate of the Hub is no longer accepted.",
+        "data": {
+          "url": "Hub address",
+          "token": "Panel token",
+          "allow_insecure": "Allow plain HTTP (the token travels unencrypted)"
+        },
+        "data_description": {
+          "url": "Exactly the address the Hub shows on its panel page."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the connection",
+        "description": "Create the dashboard account and its token in the Hub under Settings, Panel in Home Assistant.",
+        "data": {
+          "url": "Hub address",
+          "token": "Panel token",
+          "allow_insecure": "Allow plain HTTP (the token travels unencrypted)"
+        },
+        "data_description": {
+          "url": "Exactly the address the Hub shows on its panel page."
+        }
+      },
+      "fingerprint": {
+        "title": "Compare the certificate",
+        "description": "The certificate of the Hub comes from its own authority. Continue only if the SHA-256 fingerprint is the same as on the panel page of the Hub:\n\n{fingerprint}"
+      }
+    },
+    "error": {
+      "invalid_url": "Enter an address like https://hub.local:8470, without a path.",
+      "insecure": "Plain HTTP needs the explicit consent below.",
+      "invalid_auth": "The Hub refused the token.",
+      "certificate": "The certificate differs from the confirmed one.",
+      "cannot_connect": "The Hub does not answer at this address."
+    },
+    "abort": {
+      "not_panel": "This token does not belong to a dashboard account. A personal token is not accepted.",
+      "already_configured": "This panel is already set up.",
+      "other_account": "The token belongs to another panel.",
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "Connection changed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optional parts",
+        "data": {
+          "appliances": "Appliances for the recommended start"
+        },
+        "data_description": {
+          "appliances": "Names in the Hub separated by commas; empty = no sensor."
+        }
+      }
+    }
+  },
+  "entity": {
+    "todo": {
+      "family": {
+        "name": "Family"
+      },
+      "shopping": {
+        "name": "Shopping"
+      }
+    },
+    "calendar": {
+      "events": {
+        "name": "Events"
+      },
+      "terms": {
+        "name": "Due dates"
+      }
+    },
+    "sensor": {
+      "tasks_today": {
+        "name": "Tasks today"
+      },
+      "tasks_overdue": {
+        "name": "Tasks overdue"
+      },
+      "next_due": {
+        "name": "Next due"
+      },
+      "service_due": {
+        "name": "Maintenance in 30 days"
+      },
+      "expiries": {
+        "name": "Expirations in 30 days"
+      },
+      "payments": {
+        "name": "Payments in 30 days"
+      },
+      "memories": {
+        "name": "Memories today"
+      },
+      "energy_start": {
+        "name": "Recommended start"
+      },
+      "last_sync": {
+        "name": "Last synchronisation"
+      }
+    },
+    "binary_sensor": {
+      "online": {
+        "name": "Hub online"
+      }
+    }
+  },
+  "exceptions": {
+    "no_answer": {
+      "message": "The Hub does not answer."
+    },
+    "certificate_changed": {
+      "message": "The certificate of the Hub has changed."
+    },
+    "certificate_untrusted": {
+      "message": "The certificate of the Hub is not trusted."
+    },
+    "unreadable_answer": {
+      "message": "The answer of the Hub cannot be understood."
+    },
+    "refused": {
+      "message": "The Hub refused the request ({status})."
+    },
+    "too_many_events": {
+      "message": "There are so many events in this period that the calendar cannot be read whole."
+    },
+    "unexpected_answer": {
+      "message": "Unexpected answer of the Hub."
+    },
+    "calendar_unavailable": {
+      "message": "The calendar is not available now: the Hub does not answer, or it does not publish the calendar for the dashboard."
+    },
+    "too_many_terms": {
+      "message": "There are so many due dates that the period cannot be shown whole. Choose a shorter one."
+    },
+    "item_gone": {
+      "message": "The item is no longer on the list."
+    },
+    "note_only_in_hub": {
+      "message": "A note can be written only in the Hub."
+    },
+    "item_changed": {
+      "message": "The item changed in the Hub meanwhile. The text cannot be changed from the dashboard; check it and try again."
+    },
+    "due_changed": {
+      "message": "The due date changed in the Hub meanwhile. It cannot be changed from the dashboard; check the item and try again."
+    },
+    "cannot_reopen": {
+      "message": "A completed task cannot be opened again from the dashboard."
+    },
+    "each_ticks_own": {
+      "message": "Everyone completes this task on their own; each ticks it off in the Hub."
+    }
+  }
+}

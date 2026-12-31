@@ -1,0 +1,44 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings/mcp">← Servery pro AI</a></p>
+<div class="error">
+<p><strong>Místní aplikace je cizí program, který poběží na vašem počítači.</strong></p>
+<p>Uvidí vše, co mu zadáte do tajných hodnot, a to, co mu AI pošle. S povoleným internetem to může odeslat kamkoli; s povolenou domácí sítí se dostane k vyjmenovaným zařízením. Přidávejte jen programy, kterým věříte.</p>
+</div>
+{{if .SecretsLost}}<p class="error" role="alert">Uložené tajné hodnoty nejde přečíst (změnil se klíč Hubu). Zadejte všechny znovu.</p>{{end}}
+{{template "signin" .}}
+<form class="card" method="post" action="{{.Action}}">
+<label class="field">Název<input name="name" maxlength="100" required value="{{.D.Name}}"></label>
+<label class="field">Zkratka (nejde později změnit)<input name="slug" maxlength="24" required autocapitalize="none" value="{{.D.Slug}}"{{if .Edit}} readonly{{end}}></label>
+<label class="field">Druh
+<select name="kind">
+<option value="image"{{if eq .D.Kind "image"}} selected{{end}}>obraz kontejneru</option>
+<option value="npm"{{if eq .D.Kind "npm"}} selected{{end}}>balíček npm</option>
+<option value="pypi"{{if eq .D.Kind "pypi"}} selected{{end}}>balíček PyPI</option>
+<option value="http"{{if eq .D.Kind "http"}} selected{{end}}>obraz s vlastním HTTP serverem</option>
+</select></label>
+<label class="field">Odkaz s přesnou verzí<input name="reference" required autocapitalize="none" value="{{.D.Reference}}" placeholder="název@1.2.3 nebo registr/obraz:1.2.3"></label>
+<p class="meta">Obraz se stahuje jen z <code>docker.io</code>, <code>ghcr.io</code>, <code>quay.io</code>, <code>mcr.microsoft.com</code>, <code>registry.k8s.io</code> a <code>gcr.io</code>. Jiný registr nejdřív povolte na počítači s Hubem příkazem <code>./hub apps allow-registry HOST</code>.</p>
+<label class="field">Argumenty, každý na vlastní řádek<textarea name="args" rows="3" autocapitalize="none">
+{{.Args}}</textarea></label>
+<label class="check"><input type="checkbox" name="internet" value="1"{{if .D.Internet}} checked{{end}}> <span>Povolit přístup na internet</span></label>
+<label class="field">Zařízení v domácí síti, kam smí (adresa:port, každé na řádek; prázdné = nikam)<textarea name="lan" rows="2" autocapitalize="none">
+{{.LAN}}</textarea></label>
+<fieldset><legend>Tajné hodnoty (proměnné prostředí)</legend>
+<p class="hint">Aplikace smí zapisovat jen do složky <code>/data</code>. Když si něco ukládá, zadejte jí cestu proměnnou podle její dokumentace, třeba <code>MEMORY_FILE_PATH</code> s hodnotou <code>/data/memory.jsonl</code>.</p>
+{{range .Secrets}}<label class="field">Název proměnné<input name="secret_name" autocapitalize="characters" autocomplete="off" value="{{.Name}}"></label>
+<label class="field">Hodnota{{if .Stored}} (uložená; prázdné ji ponechá){{end}}<input name="secret_value" type="password" autocomplete="off"></label>{{end}}
+</fieldset>
+<details><summary>Další volby</summary>
+<label class="field">Příkaz (jen obraz), každá část na řádek<textarea name="command" rows="2" autocapitalize="none">
+{{.Command}}</textarea></label>
+<label class="field">Port HTTP serveru<input name="port" inputmode="numeric" value="{{.Port}}"></label>
+<label class="field">Cesta HTTP serveru<input name="path" autocapitalize="none" value="{{.D.Path}}" placeholder="/mcp"></label>
+<label class="field">Paměť<select name="memory">{{range .Memories}}<option{{if eq . $.Data.V.D.Memory}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label class="field">Procesor<select name="cpus">{{range .CPUChoice}}<option{{if eq . $.Data.V.D.CPUs}} selected{{end}}>{{.}}</option>{{end}}</select></label>
+<label class="check"><input type="checkbox" name="image_user" value="1"{{if .D.ImageUser}} checked{{end}}> <span>Ponechat uživatele z obrazu</span></label>
+</details>
+<label class="check"><input type="checkbox" name="understand" value="1" required> <span>Vím, že jde o cizí program, a chci ho spustit</span></label>
+{{template "password" .}}
+<button>{{if .Edit}}Uložit a nainstalovat znovu{{else}}Nainstalovat{{end}}</button>
+</form>
+{{end}}{{end}}

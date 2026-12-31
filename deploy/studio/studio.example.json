@@ -1,0 +1,31 @@
+{
+  "hub_url": "http://127.0.0.1:8480",
+  "nodes": [
+    {"token_file": "secrets/node-code.token", "engine": "cloud", "handlers": ["code.propose_change"]},
+    {"token_file": "secrets/node-text.token", "engine": "local", "handlers": ["text.summarize"]}
+  ],
+  "claude": {
+    "path": "/opt/homebrew/bin/claude",
+    "model": "",
+    "max_turns": 30,
+    "max_budget_usd": 2,
+    "timeout": "20m",
+    "oauth_token_file": "secrets/claude-oauth.token"
+  },
+  "projects": {
+    "demo": {
+      "repo": "/Users/CHANGE_ME/Projects/demo",
+      "ref": "main",
+      "test_command": ["/opt/homebrew/bin/go", "test", "./..."],
+      "test_timeout": "10m",
+      "env": {"GOTOOLCHAIN": "local", "GOFLAGS": "-mod=vendor"},
+      "read_paths": []
+    }
+  },
+  "inference": {
+    "base_url": "http://127.0.0.1:1234/v1",
+    "model": "CHANGE_ME-local-model-name",
+    "timeout": "5m"
+  },
+  "sandbox": "auto"
+}

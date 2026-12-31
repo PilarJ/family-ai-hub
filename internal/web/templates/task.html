@@ -1,0 +1,37 @@
+{{define "content"}}{{with .Data.V}}
+<p class="meta">{{template "state" .T.State}}{{if .T.Demo}}<span class="tag warn">demo</span>{{end}}<span class="tag">{{.Where}}</span> {{.Type}} · zadal(a) {{seen .T.RequesterName}} · {{local .T.CreatedAt}}</p>
+<blockquote class="quote">{{seen .T.Instruction}}</blockquote>
+{{if .T.StateNote}}<p class="notice">{{seen .T.StateNote}}</p>{{end}}
+{{if .T.ErrorMessage}}<p class="error">{{seen .T.ErrorMessage}}</p>{{end}}
+{{if .T.ApprovalPath}}<p><a class="button" href="{{.T.ApprovalPath}}">Zkontrolovat a rozhodnout</a></p>{{end}}
+
+{{if .CanResolve}}<section class="card alert"><h2>Nutný ruční zásah</h2>
+<p>Nasazení se nepodařilo a původní stav se nepovedlo ověřit. Nespouštějte ho znovu naslepo.</p>
+<ol><li>Zkontrolujte skutečný stav cílového systému.</li><li>Obnovte ho ze zálohy, kterou nasazovací proces vytvořil.</li><li>Ověřte, že se změna načetla správně, a zapište sem, co jste udělali.</li></ol>
+<form method="post" action="{{.Path}}/resolve">
+<label for="note">Co jste udělali</label>
+<textarea id="note" name="note" rows="3" required></textarea>
+<label class="check"><input type="checkbox" name="checked" value="1" required> Zkontroloval(a) jsem cíl a je v pořádku</label>
+<button>Potvrdit ruční obnovu</button>
+</form></section>{{end}}
+
+{{with .T.Result}}<section><h2>Výsledek{{if .Demo}} (simulovaný){{end}}</h2>
+<p class="pre">{{seen .Summary}}</p>
+{{if .RolledBack}}<p class="notice">Změna byla vrácena do původního stavu.</p>{{end}}
+{{with .Tests}}<h3>Testy</h3><p><code>{{seen .Command}}</code> · {{if eq .ExitCode 0}}<span class="tag good">prošly</span>{{else}}<span class="tag bad">selhaly (kód {{.ExitCode}})</span>{{end}}</p>
+<pre class="plain" tabindex="0">{{seen .Output}}</pre>{{end}}
+</section>{{end}}
+{{if .Output}}<section><h2>Výstup</h2><pre class="plain" tabindex="0">{{seen .Output}}</pre></section>{{end}}
+{{if .Diff}}<section><h2>{{if eq .T.State "manual_deploy_required"}}Navržené změny (nenasazené){{else}}Změny{{end}}</h2>{{template "diff" .Diff}}</section>{{end}}
+
+<section><h2>Průběh</h2>
+<ol class="timeline">{{range .Events}}<li><strong>{{.To}}</strong> <span class="meta">{{local .At}}</span>{{if .Note}}<br>{{seen .Note}}{{end}}</li>{{end}}</ol></section>
+{{if .Times}}<section><h2>Časy</h2><dl>{{range .Times}}<dt>{{.Name}}</dt><dd>{{.Value}}</dd>{{end}}</dl></section>{{end}}
+
+<div class="actions">
+{{if .CanPublish}}<a class="button secondary" href="{{.Path}}/publish">Zveřejnit rodinné shrnutí</a>{{end}}
+{{if .CanCancel}}<form method="post" action="{{.Path}}/cancel"><button class="danger">Zrušit úkol</button></form>{{end}}
+<a class="button secondary" href="/tasks">Zpět na úkoly</a>
+</div>
+<p class="hint">ID úkolu <code>{{.T.ID}}</code></p>
+{{end}}{{end}}

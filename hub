@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Family AI Hub: installation and operation. Needs only Docker with Compose v2.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+case "$HERE" in
+*/scripts/en) ROOT="${HERE%/scripts/en}" LIB="$HERE/hub.d" ;; # the English copy
+*) ROOT="$HERE" LIB="$HERE/scripts/hub.d" ;;
+esac
+# shellcheck source=scripts/hub.d/lang.sh
+. "$LIB/lang.sh"
+if [ "$HERE" = "$ROOT" ]; then
+	lang="$(lang_decide "$@")"
+	! lang_asks "$@" || lang="$(lang_ask "$lang")"
+	case "$(lang_command "$@"): $* " in
+	install:*" --lang "*) ;;
+	install:*) set -- "$@" --lang "$lang" ;;
+	esac
+	if [ "$lang" = en ] && lang_english "$ROOT"; then exec "$BASH" "$ROOT/scripts/en/hub" "$@"; fi
+fi
+# shellcheck source=scripts/hub.d/common.sh
+. "$LIB/common.sh"
+# shellcheck source=scripts/hub.d/install.sh
+. "$LIB/install.sh"
+# shellcheck source=scripts/hub.d/ops.sh
+. "$LIB/ops.sh"
+# shellcheck source=scripts/hub.d/data.sh
+. "$LIB/data.sh"
+# shellcheck source=scripts/hub.d/release.sh
+. "$LIB/release.sh"
+# shellcheck source=scripts/hub.d/journal.sh
+. "$LIB/journal.sh"
+# shellcheck source=scripts/hub.d/doctor.sh
+. "$LIB/doctor.sh"
+# shellcheck source=scripts/hub.d/update.sh
+. "$LIB/update.sh"
+# shellcheck source=scripts/hub.d/apps.sh
+. "$LIB/apps.sh"
+# shellcheck source=scripts/hub.d/mcp.sh
+. "$LIB/mcp.sh"
+# shellcheck source=scripts/hub.d/panel.sh
+. "$LIB/panel.sh"
+
+usage() {
+	cat <<'USAGE'
+Použití: ./hub <příkaz> [--demo | --prod | --env JMÉNO] [volby]
+
+  install --demo|--prod [--port N] [--answers SOUBOR]   instalace, opakování zachová data
+          [--lang en|cs]
+  status | doctor                                       stav a diagnostika
+  start | stop | logs [SLUŽBA] [--task ID] [--tail N]
+  invite [ÚČET]                                         jednorázová pozvánka / nový uživatel
+  admin ...                                             hubd admin (účty, uzly, připojení)
+  backup                                                šifrovaná záloha
+  backup-schedule [--hours N] [--keep N]                pravidelné zálohy
+  restore --check SOUBOR [--key KLÍČ]                   zkušební obnova do izolovaného projektu
+  restore --replace SOUBOR [--key KLÍČ] [--work]        obnova přes stávající data
+  restore --compromised SOUBOR [--key KLÍČ] [--work]    po napadení: jen ze zálohy, přihlášení a tokeny zruší
+  update [--unsigned] VERZE|SOUBOR.tar.gz               aktualizace; --unsigned jen pro vlastní sestavení
+  rollback [--confirm-restore]
+  tunnel enable|disable|rotate-token|status             vzdálený přístup (Cloudflare Tunnel)
+  work enable|disable|admin ...                         oddělená firemní část
+  panel on|off|status                                   přístup Home Assistantu z domácí sítě
+  update-agent run|enable|disable|status                pomocník pro aktualizace ze stránky Nastavení
+  language en|cs                                        jazyk Hubu a příkazu ./hub
+  uninstall [--purge]                                   --purge smaže i data
+  test [--acceptance|--live] | benchmark
+USAGE
+}
+
+main() {
+	local cmd="${1:-help}" kind="" args
+	[ $# -gt 0 ] && shift
+	args=()
+	# Environment selection is accepted anywhere on the command line.
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--demo) kind=demo ;;
+		--prod) kind=prod ;;
+		--env)
+			[ $# -ge 2 ] || die "--env potřebuje jméno"
+			ENV_NAME="$2"
+			shift
+			;;
+		--env=*) ENV_NAME="${1#--env=}" ;;
+		*) args[${#args[@]}]="$1" ;;
+		esac
+		shift
+	done
+	set -- ${args[@]+"${args[@]}"}
+	# "--demo" alone names the demo environment; with --env it only sets the kind.
+	[ -n "$ENV_NAME" ] || ENV_NAME="$kind"
+
+	case "$cmd" in
+	help | -h | --help) usage ;;
+	install) cmd_install "$kind" "$@" ;;
+	test | benchmark) cmd_test "$cmd" "$@" ;;
+	# Takes its own locks: it must give up quietly while another command works.
+	update-agent)
+		select_env
+		cmd_update_agent "$@"
+		;;
+	status | doctor | start | stop | logs | invite | admin | backup | backup-schedule | restore | update | rollback | tunnel | work | apps | panel | language | uninstall)
+		select_env
+		case "$cmd:$*" in
+		start:* | stop:* | language:* | update:* | rollback:* | uninstall:* | backup-schedule:?* | restore:*--replace* | restore:*--compromised* | \
+			tunnel:enable* | tunnel:disable* | tunnel:rotate-token* | work:enable* | work:disable* | \
+			apps:* | panel:on* | panel:off* | panel:settle* | panel:requested* | backup:*)
+			# These ask an install that runs to give way instead of being refused.
+			case "$cmd:$*" in stop:* | uninstall:* | apps:off* | restore:*--compromised*) LOCK_INTERRUPT=1 ;; backup:*) LOCK_INTERRUPT=1 LOCK_YIELD=install ;; esac
+			lock_env
+			select_env # again: as the previous holder left it
+			;;
+		status:* | doctor:* | logs:*) ;;
+		*) [ ! -d "$ENV_DIR/journal" ] || { lock_env && select_env; } ;; # it is about to be settled
+		esac
+		case "$cmd:${1:-}" in
+		status:* | doctor:* | logs:*)
+			! compromise_pending || warn "$(compromise_message)"
+			[ ! -d "$ENV_DIR/journal" ] ||
+				warn "probíhá nebo není dokončená obnova či aktualizace; dokončí ji nebo vrátí další příkaz ./hub start"
+			;;
+		uninstall:--purge) ! journal_busy || die "probíhá jiná operace ./hub" ;;
+		*) recover_pending ;;
+		esac
+		refuse_after_compromise "$cmd" "$@"
+		"cmd_$(printf '%s' "$cmd" | tr '-' '_')" "$@"
+		;;
+	*)
+		usage >&2
+		die "neznámý příkaz: $cmd"
+		;;
+	esac
+	# Commands with an exit trap of their own have replaced the one of the lock.
+	unlock_env
+}
+
+main "$@"

@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data.V}}
+<div class="actions">{{range .Tabs}}<a class="button{{if ne .Value $.Data.V.View}} secondary{{end}}" href="/todos?view={{.Value}}"{{if eq .Value $.Data.V.View}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</div>
+{{if eq .View "week"}}<p class="hint">{{if .Everyone}}<a href="/todos?view=week">Jen moje a bez řešitele</a>{{else}}<a href="/todos?view=week&amp;everyone=1">Ukázat i úkoly ostatních</a>{{end}}</p>{{end}}
+{{range .Groups}}{{if .Title}}<h2>{{.Title}}</h2>{{end}}
+<ul class="list">{{range .Rows}}<li class="row">
+<div><a href="{{.Href}}">{{.Title}}</a><span class="meta{{if .Tone}} tone-{{.Tone}}{{end}}">{{.Meta}}</span>{{with .Tag}}<span class="tag">{{.}}</span>{{end}}</div>
+{{if .Done}}<form method="post" action="{{.Href}}/complete"><input type="hidden" name="back" value="{{$.Data.V.Back}}"><input type="hidden" name="version" value="{{.Version}}"><button class="secondary">Hotovo<span class="sr"> {{.Title}}</span></button></form>{{end}}
+</li>{{end}}</ul>
+{{else}}<p class="empty">{{if eq .View "done"}}Zatím nic hotového.{{else if eq .View "overdue"}}Nic není po termínu.{{else}}Žádné úkoly k zobrazení.{{end}}</p>{{end}}
+{{if .More}}<p class="hint">Zobrazeno prvních 200 úkolů.</p>{{end}}
+{{with .Quick}}<section class="card">{{template "quickadd" .}}</section>{{end}}
+<p><a href="/todos/templates">Šablony úkolů</a></p>
+{{end}}{{end}}

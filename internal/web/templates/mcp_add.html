@@ -1,0 +1,38 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings/mcp">← Servery pro AI</a></p>
+{{if .Rohlik}}<div class="notice">
+<p><strong>Rohlík</strong>: služba je u Rohlíku experimentální a je určená jen pro vlastní nákupy.</p>
+<p>Objednávka se dokončuje v e-shopu: platí až potvrzením na Rohlik.cz, ne přes AI.</p>
+<p><a href="https://www.rohlik.cz/mcp-docs" rel="noreferrer">Dokumentace a podmínky Rohlíku</a></p>
+<p>Spojení Hubu s Rohlíkem jsme naživo neověřili.</p>
+</div>{{end}}
+{{template "signin" .}}
+<form class="card" method="post" action="/settings/mcp/add">
+<label class="field">Název<input name="name" maxlength="100" required value="{{.In.Name}}"></label>
+<label class="field">Zkratka (malá písmena a číslice)<input name="slug" maxlength="24" required autocapitalize="none" value="{{.In.Slug}}"></label>
+<label class="field">Adresa serveru<input name="url" type="url" inputmode="url" autocapitalize="none" required value="{{.In.URL}}" placeholder="https://…/mcp"></label>
+<label class="check"><input type="checkbox" name="allow_private" value="1"{{if .In.AllowPrivate}} checked{{end}}> <span>Adresa je v mé domácí síti (povolit i bez HTTPS)</span></label>
+<label class="field">Přihlášení
+<select name="auth">
+<option value="none"{{if eq .In.Auth "none"}} selected{{end}}>žádné</option>
+<option value="bearer"{{if eq .In.Auth "bearer"}} selected{{end}}>token</option>
+<option value="header"{{if eq .In.Auth "header"}} selected{{end}}>vlastní hlavička</option>
+<option value="oauth"{{if eq .In.Auth "oauth"}} selected{{end}}>přihlášením na serveru (OAuth)</option>
+</select></label>
+<label class="field">Čí účet
+<select name="account_mode">
+<option value="household"{{if eq .In.AccountMode "household"}} selected{{end}}>společný pro domácnost</option>
+<option value="member"{{if eq .In.AccountMode "member"}} selected{{end}}>každý člen svůj</option>
+</select></label>
+<label class="field">Token nebo hodnota hlavičky (jen u společného účtu)<input name="secret" type="password" autocomplete="off" autocapitalize="none"></label>
+<details><summary>Další volby</summary>
+<label class="field">Název vlastní hlavičky<input name="header" maxlength="128" autocapitalize="none" value="{{.In.Header}}"></label>
+<label class="field">Časový limit v sekundách (nejvýš 120)<input name="timeout" inputmode="numeric" value="{{if .In.TimeoutSeconds}}{{.In.TimeoutSeconds}}{{end}}" placeholder="30"></label>
+<label class="field">ID klienta, pokud jste si ho u serveru zaregistrovali<input name="client_id" autocapitalize="none" value="{{.In.ClientID}}"></label>
+<label class="field">Tajemství klienta<input name="client_secret" type="password" autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="wider" value="1"{{if .In.AllowWiderResource}} checked{{end}}> <span>Povolit token platný i pro širší adresu (jen když to server vyžaduje)</span></label>
+</details>
+{{template "password" .}}
+<button>Přidat server</button>
+</form>
+{{end}}{{end}}

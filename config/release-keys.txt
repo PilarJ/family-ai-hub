@@ -1,0 +1,6 @@
+# Trusted public keys of releases, one base64 ed25519 key per line, as printed by
+# "hubd release keygen". An installed release accepts updates from the release
+# feed only when they are signed by a key listed here; with no key it refuses all
+# of them. To rotate: publish a release that lists the old and the new key and is
+# signed by the old one, then sign with the new one and drop the old.
+GPvAm0hA7lxszi5qA3/XEYVDDkLo6r/HFJlBg6HO1lE=

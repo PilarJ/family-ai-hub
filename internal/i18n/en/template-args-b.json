@@ -1,0 +1,5 @@
+{
+ "instalace se nepovedla": "installation failed",
+ "zastavena: překročila limit místa": "stopped: space limit exceeded",
+ "zastavena: velikost dat nejde zjistit": "stopped: data size unknown"
+}

@@ -1,0 +1,8 @@
+{{define "content"}}{{with .Data.V}}
+<form class="card" method="post" action="/calendar/google">
+<input type="hidden" name="code" value="{{.Code}}">
+<input type="hidden" name="state" value="{{.State}}">
+<p>Google přístup vydal. Uložit ho do Hubu?</p>
+<button>Dokončit připojení</button>
+</form>
+{{end}}{{end}}

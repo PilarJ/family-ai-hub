@@ -1,0 +1,23 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Demo}}<p class="banner">DEMO: změna se týká jen simulovaných souborů, ne skutečné domácnosti.</p>{{end}}
+<p class="meta">{{.Type}} · zadal(a) {{seen .T.RequesterName}}</p>
+<blockquote class="quote">{{seen .T.Instruction}}</blockquote>
+{{if .Blocked}}<p class="error" role="alert">{{.Blocked}}</p>{{end}}
+<h2>Co se má změnit</h2>
+<p>{{seen .P.Summary}}</p>
+{{if .P.Files}}<ul>{{range .P.Files}}<li><code>{{seen .Path}}</code>{{if not .Before}} (nový soubor){{else if not .After}} (<strong>smaže se</strong>){{end}}</li>{{end}}</ul>{{end}}
+{{template "diff" .Diff}}
+<h2>Kontroly: {{if .P.Validation.OK}}<span class="tag good">prošly</span>{{else}}<span class="tag bad">neprošly</span>{{end}}</h2>
+<ul class="checks">{{range .P.Validation.Checks}}<li>{{if .OK}}<span class="tag good">v pořádku</span>{{else}}<span class="tag bad">chyba</span>{{end}} {{seen .Name}}{{if .Detail}}: {{seen .Detail}}{{end}}</li>{{end}}</ul>
+<dl>
+<dt>Výchozí revize</dt><dd><code>{{seen .P.BaseRevision}}</code></dd>
+<dt>Otisk návrhu</dt><dd><code>{{.Short}}</code></dd>
+<dt>Platí do</dt><dd>{{local .P.ExpiresAt}}</dd>
+</dl>
+{{if not .Blocked}}<form class="card" method="post" action="{{.Action}}">
+<input type="hidden" name="fingerprint" value="{{.P.Fingerprint}}">
+<label class="check"><input type="checkbox" name="reviewed" value="1" required> Prošel(a) jsem celý návrh a rozhoduji o něm</label>
+<div class="actions">{{if .P.Validation.OK}}<button name="decision" value="approve">Schválit nasazení</button> {{end}}<button class="danger" name="decision" value="reject">Zamítnout</button></div>
+</form>{{end}}
+<p><a href="{{.Path}}">Detail úkolu</a></p>
+{{end}}{{end}}

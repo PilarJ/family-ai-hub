@@ -1,0 +1,17 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Query}}<form class="filters" method="post" action="/search">
+<input type="hidden" name="q" value="{{.Query}}">
+<div><label for="space">Prostor</label><select id="space" name="space"><option value="">Všechny</option>
+{{range .Spaces}}<option value="{{.Slug}}"{{if eq .Slug $.Data.V.Space}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<button class="secondary">Zobrazit</button>
+</form>{{end}}
+{{if .Notice}}<p class="empty">{{.Notice}}</p>{{end}}
+{{if .Items}}<ul class="list">{{range .Items}}<li><a href="{{.Href}}">
+<span class="excerpt">{{.Text}}</span><span class="meta">{{.Meta}}</span><span class="meta">{{.When}}</span>
+</a></li>{{end}}</ul>{{end}}
+{{if .Capped}}<p class="hint">Zobrazeno prvních {{len .Items}}. Upřesněte dotaz nebo vyberte prostor.</p>{{end}}
+{{if and $.Data.Search $.Data.Search.CanSave .Query}}<form method="post" action="/search/save">
+<input type="hidden" name="text" value="{{.Query}}">
+<button class="secondary">Uložit jako soukromou poznámku</button>
+</form>{{end}}
+{{end}}{{end}}

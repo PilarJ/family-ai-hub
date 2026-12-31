@@ -1,0 +1,36 @@
+# Phone dashboard: a single column. Built-in cards only.
+# Home Assistant: Settings → Dashboards → add dashboard → Edit → Raw configuration editor, paste the whole file.
+views:
+  - title: Family
+    path: family-phone
+    cards:
+      - type: glance
+        columns: 3
+        entities:
+          - entity: sensor.hub_ukoly_dnes
+            name: Today
+          - entity: sensor.hub_po_terminu
+            name: Overdue
+          - entity: sensor.hub_posledni_sync
+            name: Synchronised
+      - type: todo-list
+        entity: todo.hub_nakupy
+        title: Shopping
+      - type: todo-list
+        entity: todo.hub_rodina
+        title: Family
+      - type: calendar
+        title: Seven days
+        initial_view: listWeek
+        entities:
+          - calendar.hub_rodina
+          - calendar.hub_terminy
+      - type: entities
+        title: Coming up
+        entities:
+          - entity: sensor.hub_servis_do_30_dnu
+            name: Maintenance in 30 days
+          - entity: sensor.hub_platnosti_do_30_dnu
+            name: Expirations in 30 days
+          - entity: binary_sensor.hub_online
+            name: Hub online

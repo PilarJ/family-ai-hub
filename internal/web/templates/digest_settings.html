@@ -1,0 +1,16 @@
+{{define "content"}}{{with .Data.V}}
+<form method="post" action="/digest/settings">
+<label class="check"><input type="checkbox" name="enabled" value="1"{{if .S.Enabled}} checked{{end}}> Posílat ranní přehled</label>
+<label class="field">V kolik<input type="time" name="time" value="{{.S.Time}}" required></label>
+<fieldset><legend>Dny</legend>{{range .Days}}<label class="check"><input type="checkbox" name="day" value="{{.Value}}"{{if .On}} checked{{end}}> {{.Label}}</label>{{end}}</fieldset>
+<fieldset><legend>Co má obsahovat</legend>{{range .Sections}}<label class="check"><input type="checkbox" name="section" value="{{.Value}}"{{if .On}} checked{{end}}> {{.Label}}</label>{{end}}</fieldset>
+<label class="field">Kam<select name="channel">
+<option value="hub"{{if eq .S.Channel "hub"}} selected{{end}}>jen do schránky Hubu</option>
+<option value="phone"{{if eq .S.Channel "phone"}} selected{{end}}>i na můj telefon</option></select></label>
+<p class="hint">Na telefonu je text obecný, pokud v přehledu není jen to, co je pro celou rodinu.</p>
+{{if .Weather}}<input type="hidden" name="weather_was" value="{{.S.Weather}}"><label class="field">Počasí z Home Assistantu<select name="weather"><option value="">bez počasí</option>{{range .Weather}}<option value="{{.Value}}"{{if .On}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+<button>Uložit</button>
+</form>
+{{if .S.Delivery.Warning}}<p class="notice">{{.S.Delivery.Warning}}</p>{{end}}
+<p><a href="/digest">Zpět na přehled</a></p>
+{{end}}{{end}}

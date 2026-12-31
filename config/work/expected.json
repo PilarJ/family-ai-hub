@@ -1,0 +1,14 @@
+{
+  "comment": "Control totals for invoices.json, computed by hand. Cancelled and draft invoices and invoices issued after as_of are excluded.",
+  "cases": [
+    {"as_of": "2025-12-31", "currencies": []},
+    {"as_of": "2026-06-30", "currencies": [
+      {"currency": "CZK", "count": 4, "total": "20570.80"},
+      {"currency": "EUR", "count": 2, "total": "1650.10"}
+    ]},
+    {"as_of": "2026-12-31", "currencies": [
+      {"currency": "CZK", "count": 5, "total": "21570.80"},
+      {"currency": "EUR", "count": 3, "total": "1600.05"}
+    ]}
+  ]
+}

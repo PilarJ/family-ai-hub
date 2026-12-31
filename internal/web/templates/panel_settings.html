@@ -1,0 +1,68 @@
+{{define "content"}}{{with .Data.V}}
+<p>Nástěnka je integrace Family Hub v Home Assistantu. Přihlašuje se vlastním účtem panelu, vidí jen to, co jí tady zveřejníte z rodinného prostoru, a nikdy soukromé, rodičovské ani citlivé záznamy.</p>
+
+{{if .Token}}<section class="card">
+<p class="notice">Zkopírujte token teď. Po odchodu ze stránky ho už neukážeme.</p>
+<p>Token pro <strong>{{seen .Account}}</strong></p>
+<pre class="secret" tabindex="0">{{.Token}}</pre>
+</section>{{end}}
+
+{{if .Gate.Able}}{{with .Gate}}<section class="card">
+<h2>Přístup z domácí sítě</h2>
+<p>{{if not .On}}<span class="tag">vypnutý</span>{{else if .Up}}<span class="tag good">běží</span>{{else if .Down}}<span class="tag warn">zapnutý, neběží</span>{{else}}<span class="tag warn">zapnutý, stav neznámý</span>{{end}}</p>
+{{if .Busy}}<p class="notice" role="status">Probíhá operace na počítači s Hubem. Stránka se obnovuje sama.</p>{{end}}
+{{if and .On .Problem}}<p class="error" role="alert">{{.Problem}}</p>{{end}}
+{{if .On}}{{if not .Running}}<p class="notice">Pomocník na počítači s Hubem neběží. Jestli brána běží a na jaké adrese, vypíše tam <code>./hub panel status</code>; vypne ji <code>./hub panel off</code>. Pomocníka zapne <code>./hub update-agent enable</code>.</p>
+{{else if not (or .Up .Down .Busy)}}<p class="notice">Pomocník stav brány nenahlásil. Vypíše ho <code>./hub panel status</code> na počítači s Hubem.</p>{{end}}
+{{if .Address}}<p>Adresa pro Home Assistant:</p><pre class="secret" tabindex="0">{{.Address}}</pre>{{end}}
+{{else}}{{if and .Chosen (not .Down)}}{{if not .Running}}<p class="notice">Přístup je zakázaný, Hub přes bránu nic nepřijímá. Pomocník neběží, takže port 8474 ještě nemusel zaniknout. Na počítači s Hubem to ověřte příkazem <code>./hub panel status</code> a bránu odstraňte příkazem <code>./hub panel off</code>.</p>
+{{else}}<p class="notice">Přístup je zakázaný, Hub přes bránu nic nepřijímá. Port 8474 ještě nemusel zaniknout; pomocník bránu odstraní do dvou minut. Na počítači s Hubem to jde hned: <code>./hub panel off</code>.</p>{{end}}{{end}}
+<p>Home Assistant na jiném zařízení se k Hubu nedostane. Zapnutím spustíte na tomto počítači malou bránu na portu 8474, dostupnou z domácí sítě.</p>
+<ul>
+<li>Dostupné bude jen to, co používá integrace: čtení toho, co je nástěnce zveřejněné, úkoly, nákupní seznam a tlačítka upozornění.</li>
+<li>Přihlásit se přes ni jde jen tokenem účtu panelu. Vaše tokeny ani hesla přes ni nefungují.</li>
+<li>Web, přihlašování, soubory ani MCP dostupné nebudou. Hub sám zůstane jen na tomto počítači.</li>
+</ul>{{end}}
+{{if or (not .On) .Problem}}<form method="post" action="/settings/panel/gate"><input type="hidden" name="state" value="on"><button>{{if .On}}Zkusit znovu{{else}}Zapnout přístup z domácí sítě{{end}}</button></form>{{end}}
+{{if .On}}<form method="post" action="/settings/panel/gate"><input type="hidden" name="state" value="off"><button class="danger">Vypnout přístup z domácí sítě</button></form>{{end}}
+</section>{{end}}{{end}}
+
+{{range $a := .Accounts}}<section class="card">
+<h2>{{seen $a.P.DisplayName}}</h2>
+<p class="meta"><code>{{$a.P.Name}}</code></p>
+<form method="post" action="{{$a.Path}}/publish">
+<h3>Co smí ukázat</h3>
+{{range $a.Modules}}<label class="check"><input type="checkbox" name="module" value="{{.Value}}"{{if .On}} checked{{end}}> {{.Label}}</label>{{end}}
+{{if $a.Records}}<p class="hint">Nebo jen jednotlivé seznamy a kalendáře (bez zaškrtnutí celého modulu nástěnka jinam nezapíše):</p>
+{{range $a.Records}}<label class="check"><input type="checkbox" name="record" value="{{.Value}}"{{if .On}} checked{{end}}> {{seen .Label}}</label>{{end}}{{end}}
+<button class="secondary">Uložit zveřejnění</button></form>
+<form method="post" action="{{$a.Path}}/token"><button>Vytvořit token pro Home Assistant</button></form>
+<h3>Připojení</h3>
+{{if $a.Connections}}<ul class="list">{{range $a.Connections}}<li class="row"><div><span class="excerpt">{{seen .ClientName}}</span><span class="meta">naposledy {{local .LastUsedAt}}</span></div>
+<form method="post" action="{{$a.Path}}/connections/{{.ID}}/revoke"><button class="danger">Odvolat<span class="sr"> {{seen .ClientName}}</span></button></form></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím žádný token.</p>{{end}}
+</section>{{else}}<p class="empty">Zatím tu není žádný účet panelu. Založte ho níže.</p>{{end}}
+
+<details{{if not .Accounts}} open{{end}}><summary>Nový účet panelu</summary>
+<form class="card" method="post" action="/settings/panel/accounts">
+<label for="name">Přihlašovací jméno (malá písmena)</label>
+<input id="name" name="name" required maxlength="32" autocapitalize="none" autocomplete="off" placeholder="nastenka">
+<label for="display_name">Jak se zobrazí</label>
+<input id="display_name" name="display_name" required maxlength="80" placeholder="Nástěnka">
+<button>Založit účet</button>
+</form></details>
+
+<h2>Párování</h2>
+<ol>
+<li>V Home Assistantu otevřete Nastavení → Marketplace (verze 2026.11 a novější), ve starším HACS. V nabídce (tři tečky) zvolte Custom repositories, vložte adresu níže a typ Integration:<pre class="secret" tabindex="0">https://github.com/PilarJ/family-ai-hub-ha</pre>Náhradně zkopírujte složku <code>deploy/ha-integration/custom_components/family_hub</code> z balíčku Hubu do <code>config/custom_components/</code>; ta se sama neaktualizuje.</li>
+<li>Stáhněte Family AI Hub a restartujte Home Assistant.</li>
+<li>V Home Assistantu: Nastavení → Zařízení a služby → Přidat integraci → Family AI Hub.</li>
+{{if .Address}}<li>Adresa Hubu (přesně takto{{if not .Gate.On}}, jinou Hub odmítne{{end}}):<pre class="secret" tabindex="0">{{.Address}}</pre></li>
+{{else}}<li>Adresa Hubu: <code>https://adresa-tohoto-počítače:8474</code>. Přesnou adresu vypíše <code>./hub panel status</code> na počítači s Hubem; s běžícím pomocníkem ji ukážeme i tady.</li>{{end}}
+<li>Vložte token panelu vytvořený výše.</li>
+<li>Nákupní seznam musí už existovat: první položku nebo seznam založte v Hubu, panel první seznam nevytvoří.</li>
+{{if .Fingerprint}}<li>Integrace ukáže otisk certifikátu. Potvrďte ho jen, když se shoduje s tímto (SHA-256):<pre class="secret" tabindex="0">{{.Fingerprint}}</pre></li>{{end}}
+</ol>
+{{if .Plain}}<p class="error" role="alert">Hub teď neposlouchá přes HTTPS, token by šel sítí čitelně. Zapněte HTTPS (postup je v dokumentaci), nebo to v integraci výslovně povolte jen na stejném počítači.</p>{{end}}
+<p class="hint">Home Assistant musí Hub po síti dosáhnout. Když Hub poslouchá jen na 127.0.0.1, zapněte výše přístup z domácí sítě.</p>
+{{end}}{{end}}

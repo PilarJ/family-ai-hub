@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Data.V}}
+<p class="meta">{{.Label}}</p>
+{{if .Problem}}<p class="error" role="alert">{{.Problem}}</p>{{end}}
+{{if eq .Account.Provider "google"}}<section class="card">
+<p>V Google Cloud Console musí mít klient jako povolenou adresu přesměrování <code>{{.Callback}}</code>.</p>
+<form method="post" action="/calendar/connections/{{.Account.ID}}/google"><button>{{if .Account.Ready}}Přihlásit znovu{{else}}Přihlásit se do Googlu{{end}}</button></form>
+</section>{{end}}
+{{if .Remotes}}<h2>Vyberte kalendář</h2>
+<form class="card" method="post" action="/calendar/connections/{{.Account.ID}}/choose">
+<label class="field">Kalendář<select name="remote">{{range .Remotes}}<option value="{{.Ref}}&#10;{{.Name}}">{{.Name}}{{if .ReadOnly}} (jen ke čtení){{end}}</option>{{end}}</select></label>
+<label class="field">Kdo ho v Hubu uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Dní zpět<input type="number" name="past" value="30" min="0" max="3650" required></label>
+<label class="field">Dní dopředu<input type="number" name="future" value="365" min="1" max="3650" required></label>
+<p class="hint">Začíná se jen čtením. Zápis povolíte zvlášť.</p>
+<button>Začít číst</button>
+</form>{{end}}
+{{if eq .Account.Provider "caldav"}}<details class="card"><summary>Změnit heslo</summary>
+<form method="post" action="/calendar/connections/{{.Account.ID}}/password">
+<p class="hint">Když jste u služby heslo změnili nebo zrušili. Vybrané kalendáře zůstanou.</p>
+<label class="field">Nové heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
+<button>Uložit heslo</button>
+</form></details>{{end}}
+<details class="card"><summary>Odebrat účet</summary>
+<form method="post" action="/calendar/connections/{{.Account.ID}}/remove">
+<label class="check"><input type="checkbox" name="sure" value="1" required> Smazat uložené přihlášení. Události v Hubu zůstanou.</label>
+<button class="danger">Odebrat účet</button>
+</form></details>
+<p><a href="/calendar/connections">Zpět</a></p>
+{{end}}{{end}}

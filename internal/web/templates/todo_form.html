@@ -1,0 +1,45 @@
+{{define "content"}}{{with .Data.V}}
+{{$f := .}}
+<form class="card" method="post" action="{{.Action}}">
+<input type="hidden" name="key" value="{{.Key}}">
+{{with .F.Get "about"}}<input type="hidden" name="about" value="{{.}}">{{end}}
+<label for="title">Co se má udělat</label>
+<input id="title" name="title" maxlength="300" required value="{{.F.Get "title"}}">
+<div class="two">
+<label class="field">Den <input type="date" name="date" value="{{.F.Get "date"}}"></label>
+<label class="field">Čas <input type="time" name="time" value="{{.F.Get "time"}}"></label>
+</div>
+<p class="hint">Jen čas znamená dnes. U opakování je to začátek série.</p>
+<label for="space">Kdo úkol uvidí</label>
+<select id="space" name="space">{{range .Spaces}}<option value="{{.Slug}}"{{if $f.Has "space" .Slug}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<ul class="plainlist">{{range .Readers}}<li class="hint">{{.Label}}: vidí {{.Names}}</li>{{end}}</ul>
+{{if .People}}<fieldset><legend>Kdo to má udělat (jen u sdíleného prostoru)</legend>
+{{range .People}}<label class="check"><input type="checkbox" name="assignees" value="{{.Value}}"{{if $f.Has "assignees" .Value}} checked{{end}}> {{.Label}}</label>{{end}}
+<label class="check"><input type="radio" name="everyone" value=""{{if not ($f.Has "everyone" "1")}} checked{{end}}> Stačí, když to udělá jeden</label>
+<label class="check"><input type="radio" name="everyone" value="1"{{if $f.Has "everyone" "1"}} checked{{end}}> Každý z vybraných zvlášť</label>
+</fieldset>{{end}}
+<label for="priority">Důležitost</label>
+<select id="priority" name="priority">
+<option value="normal">běžná</option>
+<option value="high"{{if $f.Has "priority" "high"}} selected{{end}}>vysoká</option>
+<option value="low"{{if $f.Has "priority" "low"}} selected{{end}}>nízká</option>
+</select>
+<label for="note">Poznámka</label>
+<textarea id="note" name="note" rows="3" maxlength="4000">
+{{.F.Get "note"}}</textarea>
+<fieldset><legend>Upozornění</legend>
+<p class="hint">Bez výběru přijde u přesného času v daný čas, u celého dne žádné.</p>
+{{range .Reminds}}<label class="check"><input type="checkbox" name="remind_before" value="{{.Value}}"{{if $f.Has "remind_before" .Value}} checked{{end}}> {{.Label}}</label>{{end}}
+<label class="check"><input type="checkbox" name="noremind" value="1"{{if $f.Has "noremind" "1"}} checked{{end}}> Bez upozornění</label>
+<label class="field">Nebo v přesný čas <input type="datetime-local" name="remind_at" value="{{.Nth "remind_at" 0}}"></label>
+<label class="field">A ještě <input type="datetime-local" name="remind_at" value="{{.Nth "remind_at" 1}}"></label>
+</fieldset>
+<details{{if .F.Get "freq"}} open{{end}}><summary>Opakování</summary>
+{{template "repeat" $f}}
+<label class="check"><input type="checkbox" name="rotate" value="1"{{if $f.Has "rotate" "1"}} checked{{end}}> Vybraní lidé se po jednom střídají</label>
+</details>
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if $f.Has "quiet" "1"}} checked{{end}}> Citlivé: nikdy na sdíleném panelu ani hlasem</label>
+<div class="actions"><button>Založit úkol</button> <a class="button secondary" href="/todos">Zpět</a></div>
+</form>
+<p><a href="/todos/templates">Šablony úkolů</a></p>
+{{end}}{{end}}

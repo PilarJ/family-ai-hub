@@ -1,0 +1,27 @@
+# Example: a morning summary to the phone, only when there is something to do.
+# Replace notify.mobile_app_phone with your Home Assistant app notify service.
+# The integration passes buttons in Hub notifications (FAMILYHUB_...) on by itself; you need no automation for that.
+alias: Hub – morning summary
+triggers:
+  - trigger: time
+    at: "07:00:00"
+conditions:
+  - condition: state
+    entity_id: binary_sensor.hub_online
+    state: "on"
+  - condition: or
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.hub_ukoly_dnes
+        above: 0
+      - condition: numeric_state
+        entity_id: sensor.hub_po_terminu
+        above: 0
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      title: Family
+      message: >-
+        Today: {{ states('sensor.hub_ukoly_dnes') }}.
+        Overdue: {{ states('sensor.hub_po_terminu') }}.
+mode: single

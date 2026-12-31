@@ -1,0 +1,10 @@
+automation odpady:
+  - id: demo_bin_reminder
+    alias: Bin reminder
+    triggers:
+      - trigger: time
+        at: "19:00:00"
+    actions:
+      - action: notify.persistent_notification
+        data:
+          message: Sorted waste is collected tomorrow.

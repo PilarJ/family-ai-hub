@@ -1,0 +1,12 @@
+# /etc/systemd/system/family-hub-watchdog.timer
+# sudo systemctl enable --now family-hub-watchdog.timer
+[Unit]
+Description=Family AI Hub availability check every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=60s
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

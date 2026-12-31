@@ -1,0 +1,12 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Where}}<p class="lead">Prostor: <strong>{{.Where}}</strong></p>{{end}}
+<blockquote class="quote">{{seen .Text}}</blockquote>
+{{if .Recipients}}<h2>Uvidí to právě tito</h2>
+<ul class="people">{{range .Recipients}}<li>{{seen .}}</li>{{end}}</ul>{{end}}
+{{if .Voice}}<p class="notice">Text smí přečíst i sdílený hlasový asistent. Uslyší ho každý, kdo je poblíž.</p>{{end}}
+{{if .Note}}<p class="notice">{{.Note}}</p>{{end}}
+<form method="post" action="{{.Action}}">
+{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
+{{end}}<div class="actions"><button>{{.Button}}</button> <a class="button secondary" href="{{.Back}}">Zpět</a></div>
+</form>
+{{end}}{{end}}

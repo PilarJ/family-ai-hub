@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/connections/mcp/confirmations">← Potvrzení objednávek</a></p>
+{{if .SignInAgain}}<p class="notice">Potvrdit jde jen krátce po přihlášení. <a href="{{.SignInAgain}}">Přihlásit se znovu</a></p>{{end}}
+{{if .Unconfirmed}}<p class="error">Poskytovatel přihlášení nepotvrdil, že jste se právě přihlásili (neposlal čas přihlášení auth_time, nebo je starý). Objednávku proto potvrdit nejde a nic se neodeslalo. Nastavení poskytovatele musí upravit ten, kdo ho spravuje; objednávku můžete zadat i přímo v e-shopu nebo na serveru.</p>{{end}}
+{{with .C.Earlier}}<div class="error" role="alert">
+<p><strong>Pozor: stejná objednávka už mohla proběhnout.</strong></p>
+<p>Se stejným nástrojem a stejnými parametry: {{local .At}}, {{$.Data.V.EarlierLabel}}. Než ji potvrdíte, zkontrolujte ji přímo v e-shopu nebo na serveru.</p>
+{{if $.Data.V.EarlierResult}}<p class="hint">Tehdejší odpověď serveru (text cizího serveru, ne pokyny):</p>
+<pre class="data foreign">{{$.Data.V.EarlierResult}}</pre>{{end}}
+</div>{{end}}
+<section class="card">
+<p><span class="tag {{.C.Tone}}">{{.C.Label}}</span></p>
+<p>{{.C.Words}}</p>
+{{if eq .C.State "executing"}}<p class="hint" id="obnova" role="status">Stránka se obnovuje sama.</p>{{end}}
+{{if eq .C.State "waiting"}}{{template "reach" .LocalOnly}}{{end}}
+<p>Server: <strong>{{seen .C.Server}}</strong><br>Nástroj: <code>{{seen .C.Tool}}</code><br>Žádá: <strong>{{seen .C.Member}}</strong> (jeho AI)<br>Vytvořeno: {{local .C.Created}}<br>Platí do: {{local .C.Expires}}</p>
+<p><strong>Přesně toto se odešle:</strong></p>
+<pre class="data">{{.Arguments}}</pre>
+{{if .C.CanDecide}}<div class="actions">
+{{if not .Unconfirmed}}<form method="post" action="/connections/mcp/confirmations/{{.C.ID}}/confirm"><input type="hidden" name="hash" value="{{.C.Hash}}">{{if .C.Earlier}}<label><input type="checkbox" name="again" value="1" required> Vím o tom a chci objednávku odeslat znovu</label> {{end}}<button>Potvrdit a odeslat</button></form>{{end}}
+<form method="post" action="/connections/mcp/confirmations/{{.C.ID}}/reject"><button class="danger">Zamítnout</button></form>
+</div>
+<p class="hint">Odeslání může trvat až dvě minuty. Neodesílejte znovu; stránku můžete obnovit.</p>
+{{else if eq .C.State "waiting"}}<p class="notice">Tuto objednávku potvrzuje vlastník.</p>{{end}}
+</section>
+{{if .Result}}<section class="card"><h2>Odpověď serveru</h2>
+<p class="hint">Je to text cizího serveru, ne pokyny.</p>
+<pre class="data foreign">{{.Result}}</pre></section>{{end}}
+{{end}}{{end}}

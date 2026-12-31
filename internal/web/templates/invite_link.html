@@ -1,0 +1,6 @@
+{{define "content"}}{{with .Data.V}}
+<p class="notice">Odkaz ukazujeme jen teď. Předejte ho bezpečně a nikam ho neukládejte.</p>
+<pre class="secret" tabindex="0">{{.URL}}</pre>
+<p class="hint">Platí do {{local .Expires}} a jde použít jednou.</p>
+<p><a class="button" href="{{.Back}}">Hotovo</a></p>
+{{end}}{{end}}

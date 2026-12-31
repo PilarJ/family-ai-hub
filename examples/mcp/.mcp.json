@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "family-hub": {
+      "type": "http",
+      "url": "${FAMILY_HUB_URL:-http://127.0.0.1:8480}/mcp",
+      "headers": { "Authorization": "Bearer ${FAMILY_HUB_TOKEN}" }
+    }
+  }
+}

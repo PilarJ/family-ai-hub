@@ -1,0 +1,37 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card"><h2>Tento den v minulosti</h2>
+{{if .Day.Items}}<ul class="plainlist lines">{{range .Day.Items}}<li><div><a href="/album/moments/{{.ID}}">{{seen .Title}}</a> <span class="meta">{{.DateText}}</span></div></li>{{end}}</ul>{{else}}<p class="empty">Na tento den nic nemáme.</p>{{end}}
+<form class="filters" method="get" action="/album"><div><label for="day">Jiný den</label><input type="date" id="day" name="day" value="{{.Day.Date}}"></div><button class="secondary">Ukázat</button></form></section>
+
+<h2>Alba</h2>
+{{if .Albums.Items}}<ul class="gallery">{{range .Albums.Items}}<li><a href="/album/albums/{{.ID}}">{{if .Cover}}<img src="/files/{{.Cover}}/preview" alt="" loading="lazy">{{end}}{{seen .Title}}</a> <span class="meta">položek: {{.Count}}</span></li>{{end}}</ul>{{else}}<p class="empty">Zatím žádné album.</p>{{end}}
+
+<h2>Časová osa</h2>
+<form class="filters" method="get" action="/album" role="search"><div><label for="q">Hledat</label><input id="q" name="q" type="search" value="{{.Query}}"></div>
+<div><label for="year">Rok</label><input id="year" name="year" inputmode="numeric" value="{{.Year}}"></div><button class="secondary">Zobrazit</button>
+<input type="hidden" name="person" value="{{.Person}}"><input type="hidden" name="tag" value="{{.Tag}}"></form>
+{{if .List.Items}}<ul class="gallery">{{range .List.Items}}<li><a href="/album/moments/{{.ID}}">{{if .Cover}}<img src="/files/{{.Cover}}/preview" alt="" loading="lazy">{{end}}{{seen .Title}}</a> <span class="meta">{{.DateText}}{{if .Place}} · {{seen .Place}}{{end}}</span></li>{{end}}</ul>{{else}}<p class="empty">Nic tu není.</p>{{end}}
+{{if .Next}}<p><a href="/album?offset={{.Next}}&year={{.Year}}&q={{.Query}}&person={{.Person}}&tag={{.Tag}}">Starší</a></p>{{end}}
+
+{{if .CanWrite}}<details><summary>Přidat vzpomínku</summary>
+<form method="post" action="/album/moments" enctype="multipart/form-data">
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Popisek <input name="title" required maxlength="300"></label>
+<label class="field">Kdy <input name="date" maxlength="20" placeholder="2020-07-14, 2020-07, asi 1998"></label>
+<label class="field">Fotografie <input type="file" name="file" accept="image/jpeg,image/png,image/gif" multiple></label>
+<label class="field">Místo <input name="place" maxlength="200"></label>
+<label class="field">Lidé (oddělte čárkou) <input name="people"></label>
+<label class="field">Štítky (oddělte čárkou) <input name="tags"></label>
+<label class="field">Vyprávění <textarea name="note" rows="3" maxlength="10000"></textarea></label>
+<label class="field">Kdo to uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{if eq .Kind "private"}}{{privateLabel}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>
+<div class="actions"><button>Uložit</button></div></form></details>
+<details><summary>Založit album</summary>
+<form method="post" action="/album/albums">
+<input type="hidden" name="request_id" value="{{.Key}}a">
+<label class="field">Název <input name="title" required maxlength="300"></label>
+<label class="field">Popis <textarea name="description" rows="2" maxlength="2000"></textarea></label>
+<label class="field">Kdo album uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{if eq .Kind "private"}}{{privateLabel}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>
+<p class="hint">Sdílení alba nikomu neukáže položky, které dosud neviděl.</p>
+<div class="actions"><button>Založit</button></div></form></details>{{end}}
+<p><a href="/album/export">Stáhnout originály, které vidím (zip)</a></p>
+{{end}}{{end}}

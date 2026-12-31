@@ -1,0 +1,86 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .Card}}{{$c := .}}
+<p class="meta">{{.Species}}{{if .ArchivedAt}} · vyřazeno{{end}}</p>
+{{with .Note}}<p class="pre">{{.}}</p>{{end}}
+
+<section class="card"><h2>Dnes</h2>
+{{if .Today}}<ul class="plainlist lines">{{range .Today}}<li><div>{{.What}}: {{if eq .State "done"}}<span class="tone-good">ano – {{.Who}}, {{.When}}</span>{{else if eq .State "skipped"}}<span class="tone-warn">vynecháno{{with .Who}} – {{.}}{{end}}</span>{{else}}<span class="meta">žádný záznam</span>{{end}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Dnes zatím žádný záznam.</p>{{end}}
+{{if not .ArchivedAt}}<ul class="chores">{{range $v.Buttons}}<li><form method="post" action="/pets/{{$c.ID}}/log">
+<input type="hidden" name="request_id" value="{{$v.Key}}-{{.Type}}-{{.Part}}">
+<input type="hidden" name="day" value="{{$v.Today}}"><input type="hidden" name="type" value="{{.Type}}"><input type="hidden" name="part" value="{{.Part}}">
+<button>{{if eq .Type "feeding"}}<span aria-hidden="true">🍽️</span>{{else}}<span aria-hidden="true">🦮</span>{{end}} {{.Label}}</button></form></li>{{end}}
+<li><form method="post" action="/pets/{{.ID}}/log"><input type="hidden" name="request_id" value="{{$v.Key}}-extra"><input type="hidden" name="day" value="{{$v.Today}}"><input type="hidden" name="type" value="feeding"><input type="hidden" name="extra" value="1"><button class="secondary">Porce navíc</button></form></li>
+</ul>
+<details><summary>Jiný záznam (vynecháno, veterinář, péče)</summary>
+<form method="post" action="/pets/{{.ID}}/log">
+<input type="hidden" name="request_id" value="{{$v.Key}}-other">
+<input type="hidden" name="day" value="{{$v.Today}}">
+<label class="field">Co <select name="type"><option value="feeding">krmení</option><option value="walk">venčení</option><option value="care">péče</option><option value="vet">veterinář</option></select></label>
+<label class="field">Kdy během dne <select name="part"><option value="">neurčeno</option><option value="morning">ráno</option><option value="noon">v poledne</option><option value="evening">večer</option></select></label>
+<label class="field">Stav <select name="state"><option value="done">hotovo</option><option value="skipped">potvrzeně vynecháno</option></select></label>
+<label class="field">Den <input type="date" name="at" max="{{$v.Today}}"></label>
+<label class="field">Poznámka <textarea name="note" rows="2"></textarea></label>
+<button>Zapsat</button>
+</form></details>{{end}}
+</section>
+
+<section class="card"><h2>Historie</h2>
+{{if .Logs}}<ul class="plainlist lines">{{range .Logs}}<li><div>{{.What}}{{if .Extra}} (navíc){{end}}{{if eq .State "skipped"}} – vynecháno{{end}} <span class="meta">{{.When}} · {{.Who}}{{with .Note}} · {{.}}{{end}}</span></div>
+<form method="post" action="/pets/records/{{.ID}}/remove">{{requestKey}}<input type="hidden" name="pet" value="{{$c.ID}}"><button class="secondary">Opravit: smazat<span class="sr"> {{.What}} {{.When}}</span></button></form></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím žádný záznam.</p>{{end}}
+</section>
+
+<section class="card"><h2>Plán péče</h2>
+{{if .Plans}}<ul class="plainlist lines">{{range .Plans}}<li><div>{{.Title}} <span class="meta">{{.Repeats}}</span></div>
+{{if $c.Writable}}<form method="post" action="/pets/plans/{{.ID}}/remove">{{requestKey}}<input type="hidden" name="pet" value="{{$c.ID}}"><button class="secondary">Zrušit<span class="sr"> {{.Title}}</span></button></form>{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Žádný plán. Intervaly Hub nevymýšlí, zadejte je sami.</p>{{end}}
+{{if .Writable}}<details><summary>Přidat do plánu</summary>
+<form method="post" action="/pets/{{.ID}}/plans">
+<input type="hidden" name="request_id" value="{{$v.Key}}-plan">
+<label class="field">Co <select name="type"><option value="feeding">krmení</option><option value="walk">venčení</option><option value="care">péče</option><option value="vet">veterinář</option></select></label>
+<label class="field">Kdy během dne <select name="part"><option value="">neurčeno</option><option value="morning">ráno</option><option value="noon">v poledne</option><option value="evening" selected>večer</option></select></label>
+<label class="field">Čas upozornění <input type="time" name="time"></label>
+<label class="field">Jak často <select name="freq"><option value="daily">každý den</option><option value="weekly">každý týden</option><option value="monthly">každý měsíc</option><option value="yearly">každý rok</option></select></label>
+<button>Uložit plán</button>
+</form></details>{{end}}
+</section>
+
+<section class="card"><h2>Očkování a termíny</h2>
+{{if .Terms}}<ul class="plainlist lines">{{range .Terms}}<li><div>{{.Label}}: {{day .Date}} <span class="meta{{if lt .Days 0}} tone-bad{{else if le .Days 30}} tone-warn{{end}}">{{if lt .Days 0}}termín prošel{{else}}{{inDays .Days}}{{end}} · potvrzeno: {{.ConfirmedBy}}</span></div>
+{{if $c.Writable}}<form method="post" action="/pets/{{$c.ID}}/terms">{{requestKey}}<input type="hidden" name="label" value="{{.Label}}"><input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="remove" value="1"><button class="secondary">Smazat<span class="sr"> {{.Label}}</span></button></form>{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Žádný potvrzený termín.</p>{{end}}
+{{if .Writable}}<form method="post" action="/pets/{{.ID}}/terms">
+<input type="hidden" name="request_id" value="{{$v.Key}}-term">
+<label class="field">Co <input name="label" required maxlength="100"></label>
+<label class="field">Potvrzený termín <input type="date" name="date" required></label>
+<label class="field">Upozornit předem (dní) <input type="number" name="remind_days" min="1" max="365" inputmode="numeric"></label>
+<button>Uložit termín</button>
+</form>{{end}}
+</section>
+
+<section class="card"><h2>Zásoby</h2>
+{{if .Stock}}<ul class="plainlist lines">{{range .Stock}}<li><div>{{.Name}}: {{.Amount}}{{if .Low}} <span class="tone-warn">dochází</span>{{end}}</div>
+{{if $c.Writable}}<form method="post" action="/pets/{{$c.ID}}/stock">{{requestKey}}<input type="hidden" name="name" value="{{.Name}}"><input type="hidden" name="remove" value="1"><button class="secondary">Smazat<span class="sr"> {{.Name}}</span></button></form>{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Nic uloženého.</p>{{end}}
+{{if .Writable}}<form method="post" action="/pets/{{.ID}}/stock">
+<input type="hidden" name="request_id" value="{{$v.Key}}-stock">
+<label class="field">Co <input name="name" required maxlength="100" placeholder="granule"></label>
+<label class="field">Zbývá <input name="quantity" required inputmode="decimal"></label>
+<label class="field">Jednotka <input name="unit" maxlength="20" placeholder="kg"></label>
+<label class="field">Upozornit od <input name="low_at" inputmode="decimal"></label>
+<p class="hint">Až zásoba klesne na toto množství, dostanou rodiče upozornění.</p>
+<button>Uložit zásobu</button>
+</form>{{end}}
+</section>
+
+{{if .Writable}}<details><summary>Upravit kartu</summary>
+<form method="post" action="/pets/{{.ID}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Jméno <input name="name" required maxlength="100" value="{{.Title}}"></label>
+<label class="field">Druh <input name="species" maxlength="100" value="{{.Species}}"></label>
+<label class="field">Poznámka <textarea name="note" rows="3">
+{{.Note}}</textarea></label>
+<label class="check"><input type="checkbox" name="archived" value="1"{{if .ArchivedAt}} checked{{end}}> Vyřadit (historie zůstane)</label>
+<button>Uložit</button>
+</form></details>{{end}}
+{{end}}{{end}}{{end}}

@@ -1,0 +1,18 @@
+{{define "content"}}{{range .Data.V}}
+<section class="card">
+<h2>{{.Calendar}}</h2>
+<p><a href="/events/{{.EventID}}">V Hubu</a>:{{if .Hub.Deleted}} zrušeno.{{else}} <strong>{{.Hub.Title}}</strong>, {{.Hub.When}}{{if .Hub.Place}}, {{.Hub.Place}}{{end}}{{end}}</p>
+{{if .Hub.Note}}<p class="pre">{{.Hub.Note}}</p>{{end}}
+{{with .Hub.Changes}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<p>Na druhé straně:{{if .Remote.Deleted}} smazáno.{{else}} <strong>{{.Remote.Title}}</strong>, {{.Remote.When}}{{if .Remote.Place}}, {{.Remote.Place}}{{end}}{{end}}</p>
+{{if .Remote.Note}}<p class="pre">{{.Remote.Note}}</p>{{end}}
+{{with .Remote.Changes}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}
+<form method="post" action="/calendar/conflicts/{{.ID}}" class="actions">
+<input type="hidden" name="seen" value="{{.Seen}}">
+<button name="keep" value="hub">Platí verze z Hubu</button>
+<button name="keep" value="remote" class="secondary">Platí druhá verze</button>
+</form>
+</section>
+{{else}}<p class="empty">Nic sporného.</p>{{end}}
+<p><a href="/calendar/connections">Zpět</a></p>
+{{end}}

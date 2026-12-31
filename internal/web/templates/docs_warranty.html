@@ -1,0 +1,61 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .W}}
+<p class="meta">vidí: {{.Visibility}}{{if eq .Status "replaced"}} · výrobek nahrazen{{end}}{{if eq .Status "archived"}} · vyřazeno{{end}}</p>
+<ul class="plainlist">
+<li>Záruka do: {{with .ValidTo}}<strong>{{day .}}</strong>{{else}}není známo{{end}}</li>
+{{with .PurchasedOn}}<li>Koupeno: {{day .}}</li>{{end}}
+{{with .Shop}}<li>Obchod: {{seen .}}</li>{{end}}
+{{with .Serial}}<li>Výrobní číslo: {{seen .}}</li>{{end}}
+{{with .Conditions}}<li>{{seen .}}</li>{{end}}
+{{with .Asset}}<li>Majetek: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+{{with .Invoice}}<li>Faktura: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+{{with .Replaces}}<li>Náhrada za: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+{{with .ReplacedBy}}<li>Nahrazeno výrobkem: <a href="{{.URL}}">{{seen .Title}}</a></li>{{end}}
+</ul>
+
+<section class="card"><h2>Reklamace</h2>
+{{if .Claims}}<ul class="plainlist lines">{{range .Claims}}<li><div><strong>{{seen .Problem}}</strong> <span class="meta">{{day .OpenedOn}} · {{.StateName}}{{with .Earlier}} · u výrobku {{seen .}}{{end}}</span>
+<ul class="plainlist">{{range .Steps}}<li class="meta">{{local .At}} · {{seen .Who}}{{with .Note}}: {{seen .}}{{end}}</li>{{end}}</ul>
+{{if and $v.May (not .Earlier)}}<form method="post" action="/warranties/{{$v.W.ID}}/claim-steps">{{requestKey}}<input type="hidden" name="claim_id" value="{{.ID}}">
+<label class="field">Stav <select name="state"><option value="">beze změny</option><option value="accepted">uznaná</option><option value="rejected">zamítnutá</option><option value="resolved">vyřízená</option><option value="open">znovu otevřená</option></select></label>
+<label class="field">Poznámka <input name="note" maxlength="2000"></label><button class="secondary">Zapsat</button></form>{{end}}</div></li>{{end}}</ul>{{else}}<p class="empty">Žádná.</p>{{end}}
+{{if $v.May}}<form method="post" action="/warranties/{{.ID}}/claims">{{requestKey}}
+<label class="field">Závada <input name="problem" required maxlength="2000"></label>
+<label class="field">Podáno <input type="date" name="opened_on"></label><button>Zapsat reklamaci</button></form>{{end}}
+</section>
+{{end}}
+
+<section class="card"><h2>Účtenka a soubory</h2>
+{{if .Files}}<ul class="plainlist lines">{{range .Files}}<li><div><a href="/files/{{.ID}}">{{seen .Filename}}</a></div>{{if $v.May}}<form method="post" action="/files/{{.ID}}/delete"><button class="secondary">Smazat<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné.</p>{{end}}
+{{if .May}}<form method="post" action="/records/{{.W.ID}}/files" enctype="multipart/form-data">{{requestKey}}<input type="hidden" name="role" value="receipt">
+<label class="field">Vyfotit nebo přiložit <input type="file" name="file" multiple required></label><div class="actions"><button class="secondary">Nahrát</button></div></form>{{end}}
+</section>
+
+{{if .CanTask}}<form class="card" method="post" action="/warranties/{{.W.ID}}/task">{{requestKey}}<h2>Úkol</h2>
+<label class="field">Termín (prázdné = 14 dní před koncem) <input type="date" name="due"></label><button class="secondary">Založit úkol</button></form>{{end}}
+
+{{if .May}}{{with .W}}<details><summary>Upravit</summary><form method="post" action="/warranties/{{.ID}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Výrobek <input name="name" required maxlength="200" value="{{.Title}}"></label>
+<input type="hidden" name="was_invoice" value="{{with $v.W.Invoice}}{{.ID}}{{end}}">
+<label class="field">Faktura <select name="invoice"><option value="">žádná</option>{{range $v.Invoices}}<option value="{{.ID}}"{{if and $v.W.Invoice (eq .ID $v.W.Invoice.ID)}} selected{{end}}>{{seen .Title}}</option>{{end}}</select></label>
+<label class="field">Koupeno <input type="date" name="purchased_on" value="{{with .PurchasedOn}}{{.}}{{end}}"></label>
+<label class="field">Obchod <input name="shop" maxlength="200" value="{{.Shop}}"></label>
+<label class="field">Výrobní číslo <input name="serial" maxlength="100" value="{{.Serial}}"></label>
+<label class="field">Záruka do <input type="date" name="valid_to" value="{{with .ValidTo}}{{.}}{{end}}"></label>
+<label class="field">Podmínky <textarea name="conditions" rows="2" maxlength="4000">
+{{.Conditions}}</textarea></label>
+<label class="field">Upozornit dní předem <input name="lead_days" value="{{$v.Leads}}"></label>
+{{if $v.Author}}<input type="hidden" name="was_space" value="{{.Space}}"><label class="field">Kdo to uvidí <select name="space">{{range $v.Spaces}}<option value="{{.Slug}}"{{if eq .Slug $v.W.Space}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+<label class="check"><input type="checkbox" name="archived" value="1"{{if .ArchivedAt}} checked{{end}}> Vyřazeno</label>
+<div class="actions"><button>Uložit</button></div></form></details>
+{{if ne .Status "replaced"}}<details><summary>Vyměněno za nový výrobek</summary><form method="post" action="/warranties/{{.ID}}/replace">{{requestKey}}
+<label class="field">Nový výrobek (prázdné = stejný název) <input name="name" maxlength="200"></label>
+<label class="field">Nové výrobní číslo <input name="serial" maxlength="100"></label>
+<label class="field">Vyměněno <input type="date" name="replaced_on"></label>
+<label class="field">Záruka do <input type="date" name="valid_to"></label>
+<label class="field">nebo délka v měsících <input name="months" inputmode="numeric"></label>
+<label class="check"><input type="checkbox" name="keep_end" value="1"> Platí původní konec záruky</label>
+<label class="check"><input type="checkbox" name="end_unknown" value="1"> Konec záruky neznám</label>
+<div class="actions"><button>Zapsat výměnu</button></div></form></details>{{end}}{{end}}{{end}}
+<p><a href="/warranties">Zpět na záruky</a></p>
+{{end}}{{end}}

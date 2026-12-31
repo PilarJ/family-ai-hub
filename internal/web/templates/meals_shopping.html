@@ -1,0 +1,25 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p class="hint">Co chybí po přepočtu porcí a odečtení potvrzených zásob. Na seznam se nic nezapíše, dokud to nepotvrdíte. Ručně přidané a koupené zboží zůstane.</p>
+{{if .Lists}}<form method="get" action="/meals/shopping">
+<input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="space" value="{{.Space}}">
+<label class="field">Nákupní seznam<select name="list">{{if not .S.ListID}}<option value="">– vyberte –</option>{{end}}{{range .Lists}}<option value="{{.ID}}"{{if eq .ID $v.S.ListID}} selected{{end}}>{{.Title}}</option>{{end}}</select></label>
+<button class="secondary">Ukázat pro tento seznam</button></form>{{end}}
+
+{{if .S.List}}<p class="notice">Seznam „{{.S.List}}“ uvidí: {{.S.ListVisibility}}.</p>{{end}}
+
+<h2>Chybí</h2>
+{{if .S.Missing}}<ul class="list">{{range .S.Missing}}<li class="row"><span>{{.Summary}}
+{{if .AtHome}}<span class="meta">{{.AtHome}}</span>{{end}}{{if .Note}}<span class="meta">{{.Note}}</span>{{end}}</span>
+<span class="tag">{{$v.Change .Change}}</span></li>{{end}}</ul>{{else}}<p class="empty">Nic nechybí.</p>{{end}}
+{{if .S.Gone}}<h2>Už není potřeba</h2><ul class="list">{{range .S.Gone}}<li class="row"><span>{{.Summary}}{{if .Note}}<span class="meta">{{.Note}}</span>{{end}}</span></li>{{end}}</ul>{{end}}
+{{if .S.Covered}}<h2>Máme doma</h2><ul class="plainlist">{{range .S.Covered}}<li>{{.Summary}} <span class="meta">{{.AtHome}}</span></li>{{end}}</ul>{{end}}
+{{if .S.Unknown}}<p class="notice">Suroviny nejsou zadané u: {{range $n, $s := .S.Unknown}}{{if $n}}, {{end}}{{$s}}{{end}}. Do nákupu je Hub nezapočítal.</p>{{end}}
+
+{{if and .CanWrite .S.Week (not .S.List)}}<p class="hint">Vyberte nákupní seznam. Sám Hub nic nezapíše mimo prostor jídelníčku.</p>{{end}}
+{{if and .CanWrite .S.Week .S.List}}<form method="post" action="/meals/shopping">
+<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="date" value="{{.Date}}"><input type="hidden" name="space" value="{{.Space}}">
+<input type="hidden" name="list" value="{{.S.ListID}}"><input type="hidden" name="token" value="{{.S.Token}}">
+<button>Potvrdit a zapsat na seznam</button></form>{{end}}
+<p><a href="{{.Back}}">Zpět na jídelníček</a></p>
+{{end}}{{end}}

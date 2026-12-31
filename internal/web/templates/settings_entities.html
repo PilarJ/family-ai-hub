@@ -1,0 +1,36 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings">← Nastavení</a></p>
+<p>Zaškrtněte, co smí Hub z domácnosti číst. Nic jiného nevidí a nic neovládá. Vybráno: <strong>{{.Selected}}</strong>.</p>
+{{if .Broken}}<p class="error" role="alert">Uložený výběr je poškozený. Uložením této stránky ho nahradíte.</p>{{end}}
+{{if .Unavailable}}<p class="notice">{{.Unavailable}} <a href="/settings/home">Připojení Home Assistantu</a></p>{{end}}
+
+<form class="card" method="get" action="/settings/home/entities">
+<label for="q">Hledat</label>
+<input id="q" name="q" type="search" value="{{.Query}}" placeholder="např. teplota, baterie">
+<label class="check"><input type="checkbox" name="only" value="1"{{if .Only}} checked{{end}}> Jen vybrané</label>
+<button class="secondary">Hledat</button>
+</form>
+
+{{if .Rows}}<p class="hint">Nalezeno {{.Total}}, strana {{.Page}}. Ukládá se jen to, co je na této straně; před hledáním a listováním uložte.</p>
+<form method="post" action="/settings/home/entities">
+<input type="hidden" name="version" value="{{.Version}}"><input type="hidden" name="q" value="{{.Query}}"><input type="hidden" name="only" value="{{if .Only}}1{{end}}"><input type="hidden" name="page" value="{{.Page}}">
+{{range .Rows}}<fieldset class="card">
+<legend class="sr">{{.Name}}</legend>
+<input type="hidden" name="row" value="{{.N}}"><input type="hidden" name="id_{{.N}}" value="{{.ID}}"><input type="hidden" name="orig_{{.N}}" value="{{.Orig}}">
+<label class="check"><input type="checkbox" name="include_{{.N}}" value="1"{{if .Selected}} checked{{end}}> <strong>{{.Name}}</strong></label>
+<span class="meta">{{.ID}}{{if .State}} · teď: {{.State}} {{.Unit}}{{end}}</span>
+{{if .Sensitive}}<p><span class="tag bad">citlivé</span> {{.Sensitive}} Vybírejte s rozmyslem.</p>{{end}}
+{{if .Missing}}<p><span class="tag warn">v Home Assistantu teď není</span></p>{{end}}
+<details><summary>Podrobnosti</summary>
+<label for="label_{{.N}}">Název pro rodinu</label><input id="label_{{.N}}" name="label_{{.N}}" maxlength="100" value="{{.Label}}">
+<label for="alias_{{.N}}">Zkratka (bez diakritiky)</label><input id="alias_{{.N}}" name="alias_{{.N}}" maxlength="64" autocapitalize="none" pattern="[a-z0-9][a-z0-9_\-]*" value="{{.Alias}}">
+<label for="stale_{{.N}}">Označit jako zastaralé po</label><select id="stale_{{.N}}" name="stale_{{.N}}">{{$s := .Stale}}{{range .StaleOptions}}<option value="{{.Value}}"{{if eq .Value $s}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+<label for="attribute_{{.N}}">Atribut s předpovědí nebo cenami (nepovinné)</label><input id="attribute_{{.N}}" name="attribute_{{.N}}" maxlength="64" autocapitalize="none" pattern="[A-Za-z0-9_]*" value="{{.Attribute}}">
+<label class="check"><input type="checkbox" name="voice_{{.N}}" value="1"{{if .Voice}} checked{{end}}> Smí to říct i hlasový asistent</label>
+</details>
+</fieldset>
+{{end}}<div class="actions"><button>Uložit výběr</button></div>
+</form>
+<div class="actions">{{if .Prev}}<a class="button secondary" href="{{.Prev}}">← Předchozí</a>{{end}}{{if .Next}}<a class="button secondary" href="{{.Next}}">Další →</a>{{end}}</div>
+{{else}}<p class="empty">Nic k zobrazení.</p>{{end}}
+{{end}}{{end}}

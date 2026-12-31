@@ -1,0 +1,7 @@
+{
+ " není nastaveno": " is not set",
+ " musí být true nebo false": " must be true or false",
+ " musí být celé číslo": " must be a whole number",
+ " musí být doba, například 30s": " must be a duration, for example 30s",
+ "konfigurace: %s": "configuration: %s"
+}

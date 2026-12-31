@@ -1,0 +1,53 @@
+{{define "content"}}{{with .Data.V}}
+<p class="hint"><a href="/lists">Všechny seznamy</a> · <span class="tag">{{.L.Visibility}}</span></p>
+{{if .Archived}}<p class="notice">Seznam je v archivu.</p>{{else if .CanShop}}
+<form method="post" action="/lists/{{.L.ID}}/add">
+<input type="hidden" name="key" value="{{.Key}}">
+<label class="field">Co koupit<input name="text" required maxlength="500" placeholder="2 l mléka, rohlíky 10 ks" autocomplete="off" enterkeyhint="send"></label>
+<details><summary>Oddělení</summary><label class="field">Oddělení v obchodě<input name="section" maxlength="60"></label></details>
+<button>Přidat</button>
+</form>{{end}}
+
+{{if .CanShop}}{{range .Similar}}<form method="post" action="/lists/{{$.Data.V.L.ID}}/merge" class="notice">
+<p>Podobné položky: {{range $n, $i := .}}{{if $n}}, {{end}}{{$i.Summary}}{{end}}</p>
+{{range .}}<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}">{{end}}
+<button class="secondary">Sloučit</button>
+</form>{{end}}{{end}}
+
+{{range .Sections}}{{if .Name}}<h2>{{.Name}}</h2>{{end}}
+<ul class="list">{{range .Items}}<li class="row">
+{{if $.Data.V.CanShop}}<form method="post" action="/lists/{{$.Data.V.L.ID}}/check" class="checkrow">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}">{{requestKey}}
+<button class="secondary">{{.Summary}}<span class="sr"> – koupeno</span></button></form>{{else}}<span>{{.Summary}}</span>{{end}}
+<a href="/list-items/{{.ID}}">Upravit<span class="sr"> {{.Summary}}</span></a>
+{{if .Note}}<span class="meta">{{.Note}}</span>{{end}}
+</li>{{end}}</ul>
+{{else}}<p class="empty">Nic k nakoupení.</p>{{end}}
+
+{{if and .CanShop .L.Batch}}<form method="post" action="/lists/{{.L.ID}}/undo">
+<input type="hidden" name="key" value="{{.Key}}">
+<input type="hidden" name="at" value="{{.At}}">
+<input type="hidden" name="batch" value="{{.L.Batch}}">
+<button class="secondary">Vrátit naposledy koupené nebo odstraněné</button>
+</form>{{end}}
+
+{{if .Bought}}<details><summary>Koupené ({{len .Bought}})</summary>
+<ul class="list">{{range .Bought}}<li class="row">
+<span><s>{{.Summary}}</s> <span class="meta">{{.BoughtBy}}{{with .BoughtAt}} · {{local .}}{{end}}</span></span>
+{{if $.Data.V.CanShop}}<form method="post" action="/lists/{{$.Data.V.L.ID}}/uncheck">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}">{{requestKey}}<button class="secondary">Vrátit<span class="sr"> {{.Summary}}</span></button></form>{{end}}
+</li>{{end}}</ul></details>{{end}}
+
+<p><a href="/lists/{{.L.ID}}/history">Historie</a></p>
+{{if .CanWrite}}<details><summary>Nastavení seznamu</summary>
+<form method="post" action="/lists/{{.L.ID}}/settings">
+<input type="hidden" name="version" value="{{.L.Version}}">
+<label class="field">Název<input name="name" value="{{.L.Title}}" required maxlength="100"></label>
+<button>Přejmenovat</button>
+</form>
+<form method="post" action="/lists/{{.L.ID}}/settings">
+<input type="hidden" name="version" value="{{.L.Version}}">
+<input type="hidden" name="archived" value="{{if .Archived}}0{{else}}1{{end}}">
+<button class="secondary">{{if .Archived}}Vrátit z archivu{{else}}Uložit do archivu{{end}}</button>
+</form></details>{{end}}
+{{end}}{{end}}

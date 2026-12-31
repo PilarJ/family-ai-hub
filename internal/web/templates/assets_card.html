@@ -1,0 +1,92 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}{{with .Card}}
+<p class="meta">{{.TypeName}}{{with .Make}} · {{.}}{{end}}{{with .Model}} {{.}}{{end}}{{if .Year}} ({{.Year}}){{end}}{{with .Plate}} · SPZ {{.}}{{end}}{{with .VIN}} · VIN {{.}}{{end}}{{if .ArchivedAt}} · vyřazeno{{end}}</p>
+{{if .Readings}}<p>{{range .Readings}}Stav: <strong>{{.ValueText}} {{.Unit}}</strong> <span class="meta">{{local .MeasuredAt}}{{if not .Fresh}} · starý údaj{{end}}</span> {{end}}</p>{{end}}
+
+<section class="card"><h2>Budoucí údržba</h2>
+{{if .Plans}}<ul class="plainlist lines">{{range .Plans}}<li><div><a href="/plans/{{.ID}}">{{.Work}}</a> <span class="meta{{if eq .Condition "due"}} tone-warn{{end}}">{{.Info}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">Žádný plán.</p>{{end}}
+</section>
+
+{{if .Writable}}<form class="card" method="post" action="/assets/{{.ID}}/service">
+<h2>Zapsat servis</h2>
+<input type="hidden" name="request_id" value="{{$v.Key}}">
+<label class="field">Co se udělalo <input name="work" required maxlength="200"></label>
+<label class="field">Den <input type="date" name="done_on" value="{{$v.Today}}" max="{{$v.Today}}"></label>
+<label class="field">Kdo (člověk nebo servis) <input name="done_by"></label>
+<label class="field">Díl <input name="part"></label>
+<label class="field">Tachometr (km) <input name="odometer" inputmode="decimal"></label>
+<label class="field">Motohodiny <input name="hours" inputmode="decimal"></label>
+<label class="field">Cena <input name="amount" inputmode="decimal"></label>
+<label class="field">Měna <input name="currency" value="CZK" maxlength="3"></label>
+<label class="field">Poznámka <textarea name="note" rows="2"></textarea></label>
+<button>Zapsat</button>
+</form>{{end}}
+
+<section class="card"><h2>Historie</h2>
+{{if .Logs}}<ul class="plainlist lines">{{range .Logs}}<li><div><a href="/service/{{.ID}}">{{.Work}}</a> <span class="meta">{{day .DoneOn}}{{if .Odometer}} · {{.OdometerText}} km{{end}}{{if .Amount}} · {{.AmountText}} {{.Currency}}{{end}}{{with .DoneBy}} · {{.}}{{end}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím žádný záznam.</p>{{end}}
+</section>
+
+<section class="card"><h2>Náklady</h2>
+{{if .Costs}}<ul class="plainlist lines">{{range .Costs}}<li><div>{{.Year}}: <strong>{{.TotalText}} {{.Currency}}</strong></div></li>{{end}}</ul>
+{{else}}<p class="empty">Žádné zapsané ceny.</p>{{end}}
+</section>
+
+<section class="card"><h2>Platnosti a záruky</h2>
+{{if .Expiries}}<ul class="plainlist lines">{{range $n, $e := .Expiries}}<li><div>{{.Name}}: {{day .ValidTo}} <span class="meta{{if lt .Days 0}} tone-bad{{end}}">{{if lt .Days 0}}platnost skončila{{else}}zbývá dní: {{.Days}}{{end}}</span>{{if $v.Reminds}} <a href="{{index $v.Reminds $n}}">Připomenout<span class="sr"> {{.Name}}</span></a>{{end}}</div>
+{{if $v.Card.Writable}}<form method="post" action="/assets/{{.AssetID}}/expiries">{{requestKey}}<input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="label" value="{{.Label}}"><input type="hidden" name="valid_to" value="{{.ValidTo}}"><input type="hidden" name="remove" value="1"><button class="secondary">Smazat<span class="sr"> {{.Name}}</span></button></form>{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Nic uloženého.</p>{{end}}
+{{if .Writable}}<form method="post" action="/assets/{{.ID}}/expiries">{{requestKey}}
+<label class="field">Druh <select name="kind"><option value="stk">STK</option><option value="insurance">Pojištění</option><option value="vignette">Dálniční známka</option><option value="warranty">Záruka</option><option value="other">Jiné</option></select></label>
+<label class="field">Upřesnění <input name="label" maxlength="100"></label>
+<label class="field">Platí do <input type="date" name="valid_to" required></label>
+<button>Uložit</button>
+</form>{{end}}
+</section>
+
+{{if .Writable}}<form class="card" method="post" action="/assets/{{.ID}}/readings">
+<h2>Stav tachometru nebo motohodin</h2>
+<input type="hidden" name="request_id" value="{{$v.Key}}">
+<label class="field">Co <select name="metric"><option value="km">tachometr (km)</option><option value="hours">motohodiny</option></select></label>
+<label class="field">Stav <input name="value" inputmode="decimal" required></label>
+<label class="field">Den <input type="date" name="date" value="{{$v.Today}}" max="{{$v.Today}}"></label>
+<button>Zapsat stav</button>
+</form>
+<form class="card" method="post" action="/assets/{{.ID}}/plans">
+<h2>Nový plán údržby</h2>
+<input type="hidden" name="request_id" value="{{$v.Key}}">
+<label class="field">Co <input name="work" required maxlength="200"></label>
+<label class="field">Příští termín <input type="date" name="next_date"></label>
+<label class="field">Každých měsíců <input name="every_months" inputmode="numeric"></label>
+<label class="field">Pevné termíny MM-DD (například 04-01, 11-01) <input name="fixed_dates"></label>
+<label class="field">Příště při km <input name="next_km" inputmode="numeric"></label>
+<label class="field">Každých km <input name="every_km" inputmode="numeric"></label>
+<label class="field">Příště při motohodinách <input name="next_hours" inputmode="numeric"></label>
+<label class="field">Každých motohodin <input name="every_hours" inputmode="numeric"></label>
+<label class="field">Úkol založit dní předem <input name="lead_days" inputmode="numeric"></label>
+<label class="field">Naposledy provedeno <input type="date" name="last_done" max="{{$v.Today}}"></label>
+<button>Založit plán</button>
+</form>{{end}}
+
+{{range .Sections}}<section class="card"><h2>{{.Title}}</h2>{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div>{{if .URL}}<a href="{{.URL}}">{{.Title}}</a>{{else}}{{.Title}}{{end}} <span class="meta">{{.Meta}}</span></div></li>{{end}}</ul>{{else}}<p class="empty">Nic.</p>{{end}}</section>{{end}}
+
+<section class="card"><h2>Doklady a fotografie</h2>
+{{if $v.Files}}<ul class="plainlist lines">{{range $v.Files}}<li><div><a href="/files/{{.ID}}">{{.Filename}}</a></div>{{if $v.Card.Writable}}<form method="post" action="/files/{{.ID}}/delete"><button class="secondary">Smazat<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné soubory.</p>{{end}}
+{{if .Writable}}<form method="post" action="/records/{{.ID}}/files" enctype="multipart/form-data">{{requestKey}}<label class="field">Přiložit soubor <input type="file" name="file" multiple required></label><button>Nahrát</button></form>{{end}}
+</section>
+
+<p class="hint">Vidí: {{.Visibility}}{{if .Seen}} ({{range $i, $n := .Seen}}{{if $i}}, {{end}}{{$n}}{{end}}){{end}}</p>
+{{if .Writable}}<form class="card" method="post" action="/assets/{{.ID}}">
+<h2>Upravit</h2>
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Název <input name="name" value="{{.Title}}" required maxlength="200"></label>
+<label class="field">Přezdívky <input name="aliases" value="{{$v.Aliases}}"></label>
+<label class="field">SPZ <input name="plate" value="{{.Plate}}"></label>
+<label class="field">VIN <input name="vin" value="{{.VIN}}"></label>
+{{if $v.Km}}<label class="field">Senzor tachometru (Home Assistant) <select name="odometer_alias">{{$a := .KmAlias}}{{range $v.Km}}<option value="{{.Value}}"{{if eq .Value $a}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+{{if $v.Hours}}<label class="field">Senzor motohodin (Home Assistant) <select name="hours_alias">{{$a := .HoursAlias}}{{range $v.Hours}}<option value="{{.Value}}"{{if eq .Value $a}} selected{{end}}>{{.Label}}</option>{{end}}</select></label>{{end}}
+<label class="check"><input type="checkbox" name="archived" value="1"{{if .ArchivedAt}} checked{{end}}> <span>Vyřazeno</span></label>
+<button>Uložit změny</button>
+</form>{{end}}
+<p><a href="/assets">Zpět</a></p>
+{{end}}{{end}}{{end}}

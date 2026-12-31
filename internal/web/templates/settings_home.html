@@ -1,0 +1,45 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings">← Nastavení</a></p>
+{{if .Broken}}<p class="error" role="alert">Uložené připojení je poškozené. Vyplňte adresu a token znovu.</p>{{end}}
+{{if .Down}}<p class="error" role="alert">Služba, která čte domácnost, teď neodpovídá, takže stav připojení není známý.</p>{{end}}
+{{if .Message}}<p class="{{if .TestOK}}flash{{else}}error{{end}}" role="status">{{.Message}}{{if .TestOK}} Zatím se nic neuložilo.{{end}}</p>{{end}}
+{{if .Connected}}<p><span class="tag good">připojen</span> {{.URL}}</p>{{end}}
+
+<details{{if not .Connected}} open{{end}}><summary>Jak získat token</summary>
+<ol>
+<li>Otevřete Home Assistant v prohlížeči. Adresu z jeho řádku (bez všeho za portem) vložte níže.</li>
+<li>Klepněte vlevo dole na své jméno a otevřete záložku <strong>Zabezpečení</strong>.</li>
+<li>Úplně dole u <strong>Dlouhodobé přístupové tokeny</strong> zvolte <strong>Vytvořit token</strong>.</li>
+<li>Token zkopírujte a vložte sem. Home Assistant ho ukáže jen jednou.</li>
+</ol>
+<p class="hint">Nejlépe pro Hub založte v Home Assistantu zvláštního uživatele bez práv správce.</p>
+</details>
+
+{{template "signin" .}}
+<form class="card" method="post" action="/settings/home">
+<label for="url">Adresa Home Assistantu</label>
+<input id="url" name="url" type="url" inputmode="url" autocapitalize="none" autocomplete="off" required value="{{.Input}}" placeholder="http://192.168.1.10:8123">
+<label for="token">Token</label>
+<input id="token" name="token" type="password" autocomplete="off" autocapitalize="none"{{if not .Connected}} required{{end}}>
+{{if .Connected}}<p class="hint">Token je <strong>uložen</strong> a nezobrazujeme ho. Pole nechte prázdné, pokud ho neměníte.</p>{{end}}
+{{if not .External}}<label for="password">Vaše heslo do Hubu</label>
+<input id="password" name="password" type="password" autocomplete="current-password">
+<p class="hint">Potřebné jen k uložení nové adresy nebo tokenu.</p>{{end}}
+<div class="actions"><button name="action" value="save">Uložit</button> <button class="secondary" name="action" value="test">Vyzkoušet spojení</button></div>
+</form>
+
+{{with .Diag}}<section class="card">
+<h2>Co Hub z domácnosti čte</h2>
+{{if .Silent}}<p class="error" role="alert">Home Assistant teď neodpovídá, stav položek není známý.</p>{{end}}
+{{if .Aliases}}<p class="meta">Poslední uložené měření: {{local .Last}}</p>
+<ul class="list">{{range .Aliases}}<li class="row"><div><span class="excerpt">{{seen .Label}}</span><span class="meta"><code>{{.Alias}}</code> · <code>{{.EntityID}}</code></span><span class="meta">{{.Value}} · změřeno {{local .Measured}} · načteno {{local .Fetched}}</span></div><span class="tag{{if not .Bad}} good{{end}}">{{.Status}}</span></li>{{end}}</ul>
+{{else}}<p class="error" role="alert">Seznam čtených položek je prázdný, takže Hub z Home Assistantu nic nečte a nic nehádá. Vyberte je níže.</p>{{end}}
+</section>{{end}}
+{{if .Connected}}<p><a class="button" href="/settings/home/entities">Vybrat, co smí Hub číst</a></p>{{end}}
+{{if or .Connected .Broken}}<form class="card" method="post" action="/settings/home/disconnect">
+<h2>Odpojit</h2>
+<p>Smaže adresu a token. Výběr položek zůstane pro příští připojení.</p>
+<label class="check"><input type="checkbox" name="sure" value="1"> Ano, odpojit Home Assistant</label>
+<button class="danger">Odpojit</button>
+</form>{{end}}
+{{end}}{{end}}

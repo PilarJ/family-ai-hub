@@ -1,0 +1,22 @@
+{
+ "soubor s fakturami: chybí source": "invoice file: source is missing",
+ "soubor s fakturami: neplatný záznam č. %d": "invoice file: invalid record no. %d",
+ "součet je mimo rozsah": "the total is out of range",
+ "klíč adaptéru musí mít alespoň 16 znaků": "the adapter key must have at least 16 characters",
+ "za daty je další obsah": "there is more content after the data",
+ "neplatná adresa firemního adaptéru": "invalid address of the company adapter",
+ "chybí klíč firemního adaptéru": "the key of the company adapter is missing",
+ "Firemní adaptér není dostupný.": "The company adapter is not available.",
+ "Firemní adaptér vrátil neplatnou odpověď.": "The company adapter returned an invalid answer.",
+ "částka není desetinné číslo s nejvýše dvěma místy": "the amount is not a decimal number with at most two places",
+ "částka je mimo rozsah": "the amount is out of range",
+ "odpověď je k jinému datu": "the answer is for another date",
+ "chybí zdroj dat": "the data source is missing",
+ "chybí seznam měn": "the list of currencies is missing",
+ "neplatná, opakovaná nebo neseřazená měna": "invalid, repeated or unsorted currency",
+ "neplatný počet": "invalid count",
+ "neplatný součet": "invalid total",
+ "Firemní worker tento úkol neumí.": "The company worker cannot do this task.",
+ " %s %s, počet %d;": " %s %s, count %d;",
+ "soubor s fakturami: %w": "invoice file: %w"
+}

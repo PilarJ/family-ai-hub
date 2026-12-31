@@ -1,0 +1,13 @@
+{{define "content"}}{{with .Data.V}}
+<p class="actions">{{if .CanAdd}}<a class="button" href="/events/new">Nová událost</a> {{end}}
+{{if .Month}}<a href="{{.Week}}">Týden</a>{{else}}<a href="{{.MonthLink}}">Měsíc</a>{{end}}
+<a href="/calendar/calendars/">Kalendáře</a>{{if .Owner}} <a href="/calendar/connections">Připojení</a>{{end}}</p>
+<h2>{{.Title}}</h2>
+<p class="actions"><a href="{{.Prev}}" rel="prev">Předchozí</a> <a href="{{.Next}}" rel="next">Další</a></p>
+{{if .Partial}}<p class="notice">Výpis není úplný: záznamů je příliš mnoho (zkuste kratší období), nebo u něčeho chybí údaje.</p>{{end}}
+{{range .Days}}<section class="card">
+<h3>{{.Label}}{{if .Today}} <span class="badge">dnes</span>{{end}}</h3>
+{{if .Events}}<ul class="plainlist lines">{{range .Events}}<li><div><strong>{{.Time}}</strong> <a href="{{.Href}}">{{.Title}}</a>{{if .Meta}} <span class="meta">{{.Meta}}</span>{{end}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Nic.</p>{{end}}
+</section>{{else}}<p class="empty">V tomto období nic není.</p>{{end}}
+{{end}}{{end}}

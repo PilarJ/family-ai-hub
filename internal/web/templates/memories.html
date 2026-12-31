@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data.V}}
+{{if .CanAdd}}<p><a class="button" href="/memories/new">Nová poznámka</a></p>{{end}}
+<form class="filters" method="get" action="/memories">
+<div><label for="space">Prostor</label><select id="space" name="space"><option value="">Všechny</option>
+{{range .Spaces}}<option value="{{.Slug}}" {{if eq .Slug $.Data.V.Space}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<button class="secondary">Zobrazit</button>
+</form>
+{{if .Memories}}<ul class="list">{{range .Memories}}<li><a href="/memories/{{.ID}}">
+<span class="excerpt">{{.Text}}</span>
+<span class="meta"><span class="tag">{{index $.Data.V.Names .Space}}</span>{{if eq .Status "proposed"}}<span class="tag warn">návrh k potvrzení</span>{{end}}{{if .VoiceAllowed}}<span class="tag">smí se číst hlasem</span>{{end}} {{.AuthorName}} · {{local .UpdatedAt}}</span>
+</a></li>{{end}}</ul>
+{{else}}<p class="empty">{{if .Space}}V tomto prostoru zatím nejsou žádné poznámky.{{else}}Zatím tu nejsou žádné poznámky.{{end}}</p>{{end}}
+{{if .Next}}<p><a class="button secondary" href="{{.Next}}">Další stránka</a></p>{{end}}
+{{end}}{{end}}

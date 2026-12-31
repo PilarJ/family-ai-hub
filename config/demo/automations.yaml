@@ -1,0 +1,27 @@
+# Demo configuration with made-up data. It belongs to no real household.
+- id: demo_water_heater
+  alias: Hot water at night
+  description: Minimum run time is 45 minutes.
+  triggers:
+    - trigger: time
+      at: "22:00:00"
+  actions:
+    - action: switch.turn_on
+      target:
+        entity_id: switch.demo_bojler
+    - delay:
+        minutes: 45
+    - action: switch.turn_off
+      target:
+        entity_id: switch.demo_bojler
+  mode: single
+- id: demo_hallway_light
+  alias: Hallway light after dark
+  triggers:
+    - trigger: state
+      entity_id: binary_sensor.demo_pohyb_chodba
+      to: "on"
+  actions:
+    - action: light.turn_on
+      target:
+        entity_id: light.demo_chodba

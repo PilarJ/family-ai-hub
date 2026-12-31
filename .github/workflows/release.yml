@@ -1,0 +1,86 @@
+name: release
+
+# Runs on our own hardware and holds the signing key: only a tag pushed by
+# someone with write access starts it. Never add pull_request here.
+on:
+  push:
+    tags: ["v*"]
+
+# Each job asks for what it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: [self-hosted, srv]
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      SRC: release-src
+    steps:
+      # No third-party actions, as in ci.yml.
+      - name: Fetch sources
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q "$SRC"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+          GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git -C "$SRC" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C "$SRC" checkout -q -f FETCH_HEAD
+          git -C "$SRC" clean -q -ffdx
+
+      - name: Check the tag, the trusted keys and the tools
+        run: |
+          cd "$SRC"
+          . scripts/hub.d/common.sh
+          valid_version "${GITHUB_REF_NAME#v}" || die "tag $GITHUB_REF_NAME is not vX.Y.Z"
+          # Installations of a release without a key could never update from it.
+          grep -qv -e '^[[:space:]]*#' -e '^[[:space:]]*$' config/release-keys.txt ||
+            die "config/release-keys.txt holds no key"
+          command -v gh >/dev/null || die "gh is missing on the runner"
+          docker buildx version >/dev/null || die "docker buildx is missing on the runner"
+
+      - name: Build and sign
+        env:
+          RELEASE_KEY: ${{ secrets.HUB_RELEASE_KEY }}
+        run: |
+          cd "$SRC"
+          [ -n "$RELEASE_KEY" ] || { echo "Secret HUB_RELEASE_KEY is missing"; exit 1; }
+          key="${RUNNER_TEMP:?}/hub-release-key"
+          trap 'rm -f "$key"' EXIT
+          rm -f "$key"
+          # printf is a shell builtin: the key never shows in the process list.
+          (umask 077 && printf '%s\n' "$RELEASE_KEY" >"$key")
+          unset RELEASE_KEY
+          HUB_RELEASE_KEY_FILE="$key" \
+          HUB_RELEASE_NOTES_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+            scripts/build-release.sh "${GITHUB_REF_NAME#v}"
+
+      # Also after a cancelled or killed step.
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "${RUNNER_TEMP:?}/hub-release-key"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base="$SRC/dist/family-ai-hub-${GITHUB_REF_NAME#v}"
+          # A version with a suffix is never offered as the latest release.
+          flags=
+          case "$GITHUB_REF_NAME" in *-*) flags=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" "$base.tar.gz" "$base.manifest.json" "$base.manifest.json.sig" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes $flags

@@ -1,0 +1,19 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/settings">← Nastavení</a></p>
+{{template "lost" .Lost}}
+{{template "unrevoked" .Unrevoked}}
+<p>Cizí server dává AI další nástroje, třeba nákupní košík. Nic z toho se nenabídne, dokud nástroj neschválíte a někomu ho nepovolíte.</p>
+<div class="actions"><a class="button" href="/settings/mcp/add">Přidat vlastní adresu</a>
+{{if .Apps}}<a class="button secondary" href="/settings/mcp/app">Přidat místní aplikaci</a>{{end}}
+<a class="button secondary" href="/settings/mcp/add?template=rohlik">Rohlík</a></div>
+{{if not .Apps}}<p class="hint">Místní aplikace v této instalaci spouštět nejde.</p>{{end}}
+{{if .Waiting}}<p class="hint" id="obnova" role="status">Stránka se obnovuje sama.</p>{{end}}
+{{if .Servers}}<ul class="list">{{range .Servers}}<li><a href="/settings/mcp/{{.ID}}">
+<strong>{{listed .Name}}</strong>
+<span class="meta">{{if eq .Kind "app"}}místní aplikace{{else}}{{listed .URL}}{{end}} · nástrojů: {{.Tools}}</span>
+{{if .State}}<span class="tag {{.Tone}}">{{.State}}</span>{{end}}
+{{if not .Enabled}}<span class="tag">vypnutý</span>{{end}}
+{{if .Pending}}<span class="tag warn">čeká na rozhodnutí: {{.Pending}}</span>{{end}}
+</a></li>{{end}}</ul>{{else}}<p class="empty">Zatím žádný server.</p>{{end}}
+<p><a href="/connections/mcp">Vaše účty u serverů a objednávky k potvrzení</a></p>
+{{end}}{{end}}

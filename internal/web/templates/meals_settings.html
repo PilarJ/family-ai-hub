@@ -1,0 +1,24 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<h2>Potvrzené zásoby</h2>
+<p class="hint">Jen to, o čem víte, že doma je. Odečte se z nákupu; bez množství znamená, že je toho dost.</p>
+{{if .Stock}}<ul class="list">{{range .Stock}}<li class="row"><span>{{.Title}} <span class="meta">{{$v.Amount .}} · {{.Visibility}}</span></span>
+{{if and $v.CanStock .Writable}}<form method="post" action="/meals/stock">{{requestKey}}
+<input type="hidden" name="name" value="{{.Title}}"><input type="hidden" name="space" value="{{.Space}}"><input type="hidden" name="remove" value="1">
+<button class="secondary">Už není<span class="sr"> {{.Title}}</span></button></form>{{end}}</li>{{end}}</ul>{{else}}<p class="empty">Žádné.</p>{{end}}
+{{if .CanStock}}<form method="post" action="/meals/stock">{{requestKey}}
+<label class="field">Co doma je<input name="name" required maxlength="200"></label>
+<label class="field">Kolik (nepovinné)<input name="quantity" inputmode="decimal"></label>
+<label class="field">Jednotka<input name="unit" maxlength="20" placeholder="g, kg, l, ks"></label>
+<label class="field">Čí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Potvrdit</button></form>{{end}}
+
+<h2>Omezení ve stravě</h2>
+{{if .Restrictions}}<ul class="list">{{range .Restrictions}}<li class="row"><span>{{.Title}}: {{$v.Words .Avoid}} <span class="meta">{{.Visibility}}{{if .Quiet}} · ne na panelu{{end}}</span></span></li>{{end}}</ul>{{else}}<p class="empty">Žádná.</p>{{end}}
+{{if .Can}}<form method="post" action="/meals/restrictions">{{requestKey}}
+<label class="field">Koho se týká<input name="who" required maxlength="100"></label>
+<label class="field">Co nesmí (oddělte čárkou; prázdné omezení zruší)<input name="avoid" maxlength="500" placeholder="lepek, ořechy"></label>
+<label class="field">Kdo to uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<label class="check"><input type="checkbox" name="devices" value="1"> Smí se ukázat na panelu a hlasem</label>
+<button>Uložit</button></form>{{end}}
+<p><a href="/meals">Zpět na jídelníček</a></p>
+{{end}}{{end}}

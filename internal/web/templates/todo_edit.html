@@ -1,0 +1,56 @@
+{{define "content"}}{{with .Data.V}}
+{{$f := .}}
+{{if .ChangedByOthers}}<section class="card alert"><h2>Co mezitím změnil někdo jiný</h2>
+<dl>{{range .Current}}<dt>{{.Name}}</dt><dd>{{if .Value}}{{seen .Value}}{{else}}nic{{end}}</dd>{{else}}<dt>stav</dt><dd>jiná část úkolu</dd>{{end}}</dl></section>{{end}}
+<p class="hint">Úkol vidí: {{.Visibility}}.</p>
+<form class="card" method="post" action="{{.Action}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<input type="hidden" name="was_title" value="{{.F.Get "was_title"}}">
+<input type="hidden" name="was_date" value="{{.F.Get "was_date"}}">
+<input type="hidden" name="was_time" value="{{.F.Get "was_time"}}">
+<input type="hidden" name="was_priority" value="{{.F.Get "was_priority"}}">
+<input type="hidden" name="was_note" value="{{.F.Get "was_note"}}">
+<input type="hidden" name="was_assignees" value="{{.F.Get "was_assignees"}}">
+<input type="hidden" name="was_everyone" value="{{.F.Get "was_everyone"}}">
+<input type="hidden" name="was_remind_before" value="{{.F.Get "was_remind_before"}}">
+<input type="hidden" name="was_remind_at" value="{{.F.Get "was_remind_at"}}">
+<input type="hidden" name="was_quiet" value="{{.F.Get "was_quiet"}}">
+{{if .Series}}<fieldset><legend>Co upravit</legend>
+<label class="check"><input type="radio" name="scope" value="this"{{if not (or ($f.Has "scope" "future") ($f.Has "scope" "all"))}} checked{{end}}> Jen tento výskyt</label>
+<label class="check"><input type="radio" name="scope" value="future"{{if $f.Has "scope" "future"}} checked{{end}}> Tento a další</label>
+<label class="check"><input type="radio" name="scope" value="all"{{if $f.Has "scope" "all"}} checked{{end}}> Celou sérii</label>
+<p class="hint">Hotové výskyty se nemění.</p></fieldset>{{end}}
+<label for="title">Co se má udělat</label>
+<input id="title" name="title" maxlength="300" required value="{{.F.Get "title"}}">
+<div class="two">
+<label class="field">Den <input type="date" name="date" value="{{.F.Get "date"}}"></label>
+<label class="field">Čas <input type="time" name="time" value="{{.F.Get "time"}}"></label>
+</div>
+{{if .People}}<fieldset><legend>Kdo to má udělat</legend>
+{{range .People}}<label class="check"><input type="checkbox" name="assignees" value="{{.Value}}"{{if $f.Has "assignees" .Value}} checked{{end}}> {{.Label}}</label>{{end}}
+<label class="check"><input type="radio" name="everyone" value=""{{if not ($f.Has "everyone" "1")}} checked{{end}}> Stačí, když to udělá jeden</label>
+<label class="check"><input type="radio" name="everyone" value="1"{{if $f.Has "everyone" "1"}} checked{{end}}> Každý zvlášť</label>
+</fieldset>{{else}}{{range index .F "assignees"}}<input type="hidden" name="assignees" value="{{.}}">{{end}}<input type="hidden" name="everyone" value="{{.F.Get "everyone"}}">{{end}}
+<label for="priority">Důležitost</label>
+<select id="priority" name="priority">
+<option value="normal">běžná</option>
+<option value="high"{{if $f.Has "priority" "high"}} selected{{end}}>vysoká</option>
+<option value="low"{{if $f.Has "priority" "low"}} selected{{end}}>nízká</option>
+</select>
+<label for="note">Poznámka</label>
+<textarea id="note" name="note" rows="3" maxlength="4000">
+{{.F.Get "note"}}</textarea>
+<fieldset><legend>Upozornění</legend>
+{{range .Reminds}}<label class="check"><input type="checkbox" name="remind_before" value="{{.Value}}"{{if $f.Has "remind_before" .Value}} checked{{end}}> {{.Label}}</label>{{end}}
+{{range index .F "remind_at"}}<label class="field">V přesný čas <input type="datetime-local" name="remind_at" value="{{.}}"></label>{{end}}
+<label class="field">Přidat přesný čas <input type="datetime-local" name="remind_at"></label>
+</fieldset>
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if $f.Has "quiet" "1"}} checked{{end}}> Citlivé: nikdy na sdíleném panelu ani hlasem</label>
+{{if .Series}}<details{{if .F.Get "freq"}} open{{end}}><summary>Změnit opakování (jen „tento a další“ nebo „celou sérii“)</summary>
+{{template "repeat" $f}}
+<label class="field">Střídání lidí <select name="rotate"><option value="">beze změny</option>
+<option value="1"{{if $f.Has "rotate" "1"}} selected{{end}}>střídat</option><option value="0"{{if $f.Has "rotate" "0"}} selected{{end}}>nestřídat</option></select></label>
+</details>{{end}}
+<div class="actions"><button>Uložit</button> <a class="button secondary" href="{{.Action}}">Zpět bez uložení</a></div>
+</form>
+{{end}}{{end}}

@@ -1,0 +1,18 @@
+{
+ "Společné bez řešitele": "Shared, nobody assigned",
+ "Po termínu": "Overdue",
+ "Ostatní": "Other",
+ "Události": "Events",
+ "Blíží se": "Coming up",
+ "Jídlo": "Food",
+ "Nákup": "Shopping",
+ "Výpis není úplný: záznamů je příliš mnoho, nebo u něčeho chybí údaje.\n": "The listing is not complete: there are too many records, or something is missing data.\n",
+ "Nic nečeká.": "Nothing waiting.",
+ "První den, RRRR-MM-DD. Bez něj dnešek v časové zóně domácnosti.": "First day, YYYY-MM-DD. Without it, today in the household's time zone.",
+ "Počet dní, výchozí 1, na týden 7.": "Number of days, 1 by default, 7 for a week.",
+ "Přidat i úkoly přidělené ostatním, které vidím.": "Also include tasks assigned to others that I can see.",
+ "Co mě čeká": "What is waiting for me",
+ "Jediný dotaz na „co mě dnes čeká“, „co máme tento týden“. Vrací odděleně moje povinnosti, společné úkoly bez řešitele, resty po termínu, události, blížící se termíny, naplánované jídlo a seznamy s něčím k nakoupení. Počty nesčítej. Nevolej vedle toho todo_list ani event_list.": "The single query for “what is waiting for me today” and “what have we got this week”. Returns separately my duties, shared tasks with nobody assigned, overdue items, events, approaching due dates, planned food and lists with something to buy. Do not add up the counts. Do not call todo_list or event_list alongside it.",
+ "Datum napište jako RRRR-MM-DD.": "Write the date as YYYY-MM-DD.",
+ "Moje": "Mine"
+}

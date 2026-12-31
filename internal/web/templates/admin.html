@@ -1,0 +1,31 @@
+{{define "content"}}{{with .Data.V}}
+<div class="notice"><p>Správa účtů nedává přístup k cizím soukromým poznámkám. Partnerovy soukromé záznamy v aplikaci neotevřete.</p>
+<p>Správce hostitelského počítače se ale technicky může dostat k databázi a zálohám.</p></div>
+<h2>Lidé a zařízení</h2>
+<ul class="list">{{range .People}}<li><a href="/admin/principals/{{.Name}}"><span class="excerpt">{{.DisplayName}}</span>
+<span class="meta"><span class="tag">{{.Kind}}</span>{{if .IsOwner}}<span class="tag">správce instalace</span>{{end}}{{if ne .Status "active"}}<span class="tag bad">zablokován</span>{{end}} {{.Name}}</span></a></li>{{end}}</ul>
+<details><summary>Přidat účet</summary>
+<form method="post" action="/admin/principals">
+<label for="display_name">Jméno</label><input id="display_name" name="display_name" required>
+<label for="name">Přihlašovací jméno (malá písmena bez diakritiky)</label><input id="name" name="name" pattern="[a-z][a-z0-9_\-]{0,31}" required autocapitalize="none">
+<label for="profile">Profil</label><select id="profile" name="profile"><option value="adult">dospělý</option><option value="child">dítě</option><option value="voice">hlasové zařízení</option><option value="service">služba</option></select>
+<label for="home_role">Domácnost (jen dospělí)</label><select id="home_role" name="home_role"><option value="">bez přístupu</option><option value="home_reader">čtení</option><option value="home_admin">správce</option></select>
+<fieldset><legend>Opatrovníci (jen děti)</legend>{{range .Adults}}<label class="check"><input type="checkbox" name="guardian" value="{{.Value}}"> {{.Label}}</label>{{end}}</fieldset>
+<label class="check"><input type="checkbox" name="child_write" value="1"> Dítě smí zapisovat do svého prostoru</label>
+<button>Vytvořit účet</button>
+</form></details>
+
+<h2>Prostory</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Prostor</th><th>Členové</th><th>Cloud</th></tr></thead>
+<tbody>{{range .Spaces}}<tr><td data-label="Prostor">{{.Name}}</td><td data-label="Členové">{{.Members}}</td><td data-label="Cloud">{{if .Consent}}povolen{{else}}ne{{end}}</td></tr>{{end}}</tbody></table></div>
+<p class="hint">O cloudu rozhoduje ten, komu prostor patří, na stránce <a href="/privacy">Soukromí</a>.</p>
+
+<h2>Pracovní uzly</h2>
+{{if .Nodes}}<ul class="list">{{range .Nodes}}<li class="row"><div><span class="excerpt">{{.Name}}</span>
+<span class="meta">{{if .RevokedAt}}<span class="tag bad">odvolán</span>{{else if .Online}}<span class="tag good">online</span>{{else}}<span class="tag warn">offline</span>{{end}}<span class="tag">{{if eq .Engine "cloud"}}cloudové zpracování{{else}}místní zpracování{{end}}</span> {{.Kind}} · naposledy {{local .LastSeenAt}}</span>{{if .Problem}}<p class="error">Nedostává práci: {{.Problem}}</p>{{end}}</div></li>{{end}}</ul>
+{{else}}<p class="empty">Žádný uzel není zaregistrován.</p>{{end}}
+
+<h2>Poslední události</h2>
+{{template "events" .Events}}
+<p class="hint">Verze {{.Version}}</p>
+{{end}}{{end}}

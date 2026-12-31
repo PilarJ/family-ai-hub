@@ -1,0 +1,15 @@
+{{define "content"}}{{with .Data.V}}
+<form class="card" method="post" action="/tasks">
+<input type="hidden" name="type" value="{{.Type.Value}}">
+<input type="hidden" name="key" value="{{.Key}}">
+<label for="instruction">Zadání</label>
+<textarea id="instruction" name="instruction" rows="6" required></textarea>
+{{if .Need}}<label for="project">Projekt</label>
+<input id="project" name="project" required autocapitalize="none">{{end}}
+<label for="space">Prostor</label>
+<select id="space" name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select>
+<p class="hint">Úkol zpracuje pracovní proces na pozadí. Stránku můžete zavřít.</p>
+<button>Založit úkol</button>
+</form>
+<p><a href="/tasks">Zpět</a></p>
+{{end}}{{end}}

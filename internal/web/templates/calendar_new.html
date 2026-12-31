@@ -1,0 +1,23 @@
+{{define "content"}}{{with .Data.V}}
+<form class="card" method="post" action="/events">
+<input type="hidden" name="key" value="{{.Key}}">
+{{if .TodoID}}<input type="hidden" name="todo_id" value="{{.TodoID}}"><input type="hidden" name="shown" value="{{.Shown}}"><p class="notice">Blokujete si čas na úkol. Smazání události úkol nesplní ani nesmaže. Nezměněný den a čas se přebírají z úkolu, proto je Hub nezapíše do kalendáře, který vidí víc lidí než úkol.</p>{{end}}
+<label class="field">Název<input name="title" maxlength="300"{{if .TodoID}} placeholder="{{.Form.Title}}"{{end}}{{if not .TodoID}} required{{end}}></label>
+<label class="field">Kalendář<select name="target">{{range .Targets}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Den<input type="date" name="date" value="{{.Form.Date}}" required></label>
+<label class="field">Čas od (prázdné = celý den)<input type="time" name="time" value="{{.Form.Time}}"></label>
+<label class="field">Poslední den (nepovinné)<input type="date" name="end_date"></label>
+<label class="field">Čas do (nepovinné)<input type="time" name="end_time"></label>
+<label class="field">Místo<input name="place" maxlength="300"></label>
+<label class="field">Pro koho (jména oddělená čárkou)<input name="people" autocapitalize="none"></label>
+<label class="field">Kdo vyzvedává<input name="pickup" maxlength="100" autocapitalize="none"></label>
+<label class="field">Upozornění<select name="remind">{{range .RemindOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Opakování<select name="repeat">{{range .RepeatOptions}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Opakovat do (nepovinné)<input type="date" name="until"></label>
+<label class="field">Poznámka<textarea name="note" rows="3" maxlength="4000"></textarea></label>
+<label class="check"><input type="checkbox" name="prepare" value="1"> Den předem založit úkol na přípravu</label>
+<label class="check"><input type="checkbox" name="quiet" value="1"> Citlivé (nikdy na panelu ani hlasem)</label>
+<button>Uložit</button>
+</form>
+<p><a href="/calendar">Zpět</a></p>
+{{end}}{{end}}

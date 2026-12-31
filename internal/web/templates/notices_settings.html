@@ -1,0 +1,34 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card"><h2>Moje telefony</h2>
+<p class="hint">Upozornění vždy najdete v Hubu. Na telefon chodí přes aplikaci Home Assistant, až ho tady přidáte a ověříte.</p>
+{{with .S.LinkNotice}}<p class="notice">{{.}}</p>{{end}}
+{{with .S.Problem}}<p class="notice">{{.}}{{if $.Data.V.Owner}} <a href="/settings/home">Nastavit Home Assistant</a>{{else}} Připojení nastavuje vlastník domácnosti.{{end}}</p>{{end}}
+<ul class="plainlist lines">{{range .S.Devices}}<li>
+<div>{{seen .Name}} <span class="tag{{if .Verified}} good{{else}} warn{{end}}">{{if .Verified}}ověřený{{else}}čeká na kód{{end}}</span></div>
+{{if not .Verified}}<form method="post" action="/notices/devices/{{.ID}}/verify">
+<label class="field">Kód z telefonu <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+<button>Ověřit</button></form>{{end}}
+<form method="post" action="/notices/devices/{{.ID}}/remove"><button class="danger">Odebrat<span class="sr"> {{.Name}}</span></button></form>
+</li>{{else}}<li class="empty">Zatím žádný telefon.</li>{{end}}</ul>
+{{if .Phones}}<form method="post" action="/notices/devices">{{requestKey}}
+<label class="field">Přidat telefon <select name="service">{{range .Phones}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Jak mu říkáte <input name="name" maxlength="60"></label>
+<button>Poslat ověřovací kód</button>
+<p class="hint">Vyberte jen svůj telefon. Kód přijde na něj a bez jeho zadání upozornění chodit nebudou.</p>
+</form>{{else if not .S.Problem}}<p class="hint">Home Assistant nenabízí žádný další telefon. Nainstalujte v telefonu aplikaci Home Assistant a přihlaste se.</p>{{end}}
+</section>
+
+<form class="card" method="post" action="/notices/settings"><h2>Tiché hodiny</h2>
+<p class="hint">V tomto čase telefon nezazvoní. Čas, který si někdo zvolil přesně, se neposouvá.</p>
+<div class="two">
+<label class="field">Od <input type="time" name="quiet_from" value="{{.S.QuietFrom}}" required></label>
+<label class="field">Do <input type="time" name="quiet_to" value="{{.S.QuietTo}}" required></label>
+</div>
+<button>Uložit</button></form>
+
+{{if .S.LateMinutes}}<form class="card" method="post" action="/notices/late"><h2>Zmeškané upozornění (pro celou domácnost)</h2>
+<label class="field">Po kolika minutách zpoždění už neposílat <input type="number" name="minutes" min="5" max="10080" inputmode="numeric" value="{{.S.LateMinutes}}" required></label>
+<p class="hint">Opožděné upozornění se pak jen ukáže v Hubu jako zmeškané.</p>
+<button>Uložit</button></form>{{end}}
+<p><a href="/notices">Zpět na upozornění</a></p>
+{{end}}{{end}}

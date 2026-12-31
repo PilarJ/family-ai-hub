@@ -1,0 +1,42 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p>{{.M.DateText}}{{if .M.Place}} · {{seen .M.Place}}{{end}} · vidí: {{.M.Visibility}}</p>
+{{if .M.People}}<p>{{range .M.People}}<a class="tag" href="/album?person={{.}}">{{seen .}}</a>{{end}}</p>{{end}}
+{{if .M.Tags}}<p>{{range .M.Tags}}<a class="tag" href="/album?tag={{.}}">{{seen .}}</a>{{end}}</p>{{end}}
+{{if .M.Note}}<p>{{seen .M.Note}}</p>{{end}}
+{{if .M.Files}}<ul class="gallery">{{range .M.Files}}<li>
+{{if .Preview}}<a href="/files/{{.ID}}"><img src="/files/{{.ID}}/preview" alt="{{seen .Filename}}" loading="lazy"></a>{{else}}<a href="/files/{{.ID}}">{{seen .Filename}}</a> <span class="meta">bez náhledu</span>{{end}}
+{{if $v.M.Writable}}<form method="post" action="/files/{{.ID}}/delete"><button class="link">Odstranit<span class="sr"> {{.Filename}}</span></button></form>{{end}}</li>{{end}}</ul>
+<p class="hint">Klepnutím na náhled stáhnete originál.</p>{{end}}
+
+{{if .M.Writable}}<form method="post" action="/records/{{.M.ID}}/files" enctype="multipart/form-data">{{requestKey}}
+<input type="hidden" name="role" value="photo">
+<label class="field">Přidat fotografie <input type="file" name="file" accept="image/jpeg,image/png,image/gif" multiple required></label>
+<div class="actions"><button class="secondary">Nahrát</button></div></form>{{end}}
+
+<form method="post" action="/album/moments/{{.M.ID}}/remind">{{requestKey}}
+{{if .M.Reminding}}<p>Na výročí vás upozorníme.</p><input type="hidden" name="remind" value="0"><button class="secondary">Neupozorňovat</button>
+{{else if ge (len .M.Date) 10}}<input type="hidden" name="remind" value="1"><button class="secondary">Upozornit na výročí</button>{{end}}</form>
+
+{{if .Writable}}<form method="post" action="/album/moments/{{.M.ID}}/add">
+<label class="field">Přidat do alba <select name="album">{{range .Writable}}<option value="{{.ID}}">{{seen .Title}}</option>{{end}}</select></label>
+<div class="actions"><button class="secondary">Přidat</button></div></form>{{end}}
+
+{{if .M.Writable}}<details><summary>Upravit</summary><form method="post" action="/album/moments/{{.M.ID}}">
+<input type="hidden" name="version" value="{{.M.Version}}">
+<label class="field">Popisek <input name="title" required maxlength="300" value="{{.M.Title}}"></label>
+<label class="field">Kdy <input name="date" maxlength="20" value="{{.Date}}"></label>
+{{if .M.LeapDay}}<label class="field">29. únor v nepřestupném roce <select name="leap_day"><option value="feb28">28. února</option><option value="mar1"{{if eq .M.LeapDay "mar1"}} selected{{end}}>1. března</option></select></label>{{end}}
+<label class="field">Místo <input name="place" maxlength="200" value="{{.M.Place}}"></label>
+<label class="field">Lidé <input name="people" value="{{.People}}"></label>
+<label class="field">Štítky <input name="tags" value="{{.Tags}}"></label>
+<label class="field">Vyprávění <textarea name="note" rows="3" maxlength="10000">
+{{.M.Note}}</textarea></label>
+{{if .Author}}<input type="hidden" name="was_space" value="{{.M.Space}}"><label class="field">Kdo to uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}"{{if eq .Slug $v.M.Space}} selected{{end}}>{{if eq .Kind "private"}}{{privateLabel}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>{{end}}
+<label class="check"><input type="checkbox" name="quiet" value="1"{{if .M.Quiet}} checked{{end}}> Neukazovat na panelu ani hlasem</label>
+<div class="actions"><button>Uložit</button></div></form></details>
+<details><summary>Smazat vzpomínku</summary><form method="post" action="/album/moments/{{.M.ID}}/delete">
+<input type="hidden" name="version" value="{{.M.Version}}">
+<label class="check"><input type="checkbox" name="sure" value="1" required> Smazat i s fotografiemi</label>
+<div class="actions"><button class="danger">Smazat</button></div></form></details>{{end}}
+<p><a href="/album">Zpět na vzpomínky</a></p>
+{{end}}{{end}}

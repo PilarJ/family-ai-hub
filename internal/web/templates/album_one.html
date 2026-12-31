@@ -1,0 +1,26 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+<p>Vidí: {{.A.Visibility}} · položek: {{.A.Count}}</p>
+{{if .A.Description}}<p>{{seen .A.Description}}</p>{{end}}
+{{if .A.Moments}}<ul class="gallery">{{range .A.Moments}}<li><a href="/album/moments/{{.ID}}">{{if .Cover}}<img src="/files/{{.Cover}}/preview" alt="" loading="lazy">{{end}}{{seen .Title}}</a> <span class="meta">{{.DateText}}</span>
+{{if $v.A.Writable}}<form method="post" action="/album/albums/{{$v.A.ID}}/remove"><input type="hidden" name="moment_id" value="{{.ID}}"><button class="link">Vyjmout<span class="sr"> {{.Title}}</span></button></form>{{end}}</li>{{end}}</ul>{{end}}
+{{if .A.Notes}}<h2>Poznámky</h2><ul class="plainlist lines">{{range .A.Notes}}<li><div><a href="/memories/{{.ID}}">{{seen .Text}}</a></div>
+{{if $v.A.Writable}}<form method="post" action="/album/albums/{{$v.A.ID}}/remove"><input type="hidden" name="memory_id" value="{{.ID}}"><button class="link">Vyjmout</button></form>{{end}}</li>{{end}}</ul>{{end}}
+{{if not .A.Count}}<p class="empty">V albu zatím nic není.</p>{{end}}
+
+{{if .A.Writable}}
+{{if .Moments}}<form method="post" action="/album/albums/{{.A.ID}}/add">
+<label class="field">Přidat vzpomínku <select name="moment_id">{{range .Moments}}<option value="{{.ID}}">{{.DateText}}: {{.Title}}</option>{{end}}</select></label>
+<div class="actions"><button class="secondary">Přidat</button></div></form>{{end}}
+{{if .Notes}}<form method="post" action="/album/albums/{{.A.ID}}/add">
+<label class="field">Přidat poznámku z paměti <select name="memory_id">{{range .Notes}}<option value="{{.ID}}">{{.Text}}</option>{{end}}</select></label>
+<div class="actions"><button class="secondary">Přidat</button></div></form>{{end}}
+<details><summary>Upravit album</summary><form method="post" action="/album/albums/{{.A.ID}}">
+<input type="hidden" name="version" value="{{.A.Version}}">
+<label class="field">Název <input name="title" required maxlength="300" value="{{.A.Title}}"></label>
+<label class="field">Popis <textarea name="description" rows="2" maxlength="2000">
+{{.A.Description}}</textarea></label>
+{{if .Author}}<input type="hidden" name="was_space" value="{{.A.Space}}"><label class="field">Kdo album uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}"{{if eq .Slug $v.A.Space}} selected{{end}}>{{if eq .Kind "private"}}{{privateLabel}}{{else}}{{.Name}}{{end}}</option>{{end}}</select></label>{{end}}
+<div class="actions"><button>Uložit</button></div></form></details>{{end}}
+<p><a href="/album/export?album={{.A.ID}}">Stáhnout album (zip)</a></p>
+<p><a href="/album">Zpět na vzpomínky</a></p>
+{{end}}{{end}}

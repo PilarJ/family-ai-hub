@@ -1,0 +1,6 @@
+{{define "content"}}{{with .Data.V}}
+<p class="actions">{{if .Family}}<a href="/digest">Můj přehled</a> <span class="tag">jen to, co smí slyšet celá rodina</span>{{else}}<a href="/digest?audience=family">Společný přehled</a>{{end}} <a href="/digest/settings">Nastavení</a></p>
+{{if .D.Incomplete}}<p class="notice">Přehled není úplný, chybí: {{range $n, $s := .D.Failed}}{{if $n}}, {{end}}{{$s}}{{end}}.</p>{{end}}
+{{range .D.Parts}}<section class="card"><h2>{{.Name}}</h2><ul class="plainlist">{{range .Items}}<li>{{.}}</li>{{end}}</ul></section>
+{{else}}<p class="lead">{{if .D.Incomplete}}Z toho, co šlo načíst, dnes nic nečeká.{{else}}Dnes nic nečeká.{{end}}</p>{{end}}
+{{end}}{{end}}

@@ -1,0 +1,22 @@
+{{define "content"}}{{with .Data.V}}
+<section class="card">
+{{if .Items}}<ul class="plainlist lines">{{range .Items}}<li><div><a href="/assets/{{.ID}}">{{.Title}}</a> <span class="meta">{{.TypeName}} · {{.Visibility}}{{if .ArchivedAt}} · vyřazeno{{end}}</span></div></li>{{end}}</ul>
+{{else}}<p class="empty">Zatím tu nic není.</p>{{end}}
+</section>
+{{if .May}}<form class="card" method="post" action="/assets">
+<h2>Přidat auto nebo zařízení</h2>
+<input type="hidden" name="request_id" value="{{.Key}}">
+<label class="field">Název <input name="name" required maxlength="200"></label>
+<label class="field">Druh <select name="type">{{range .Types}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Přezdívky (oddělené čárkou) <input name="aliases"></label>
+<label class="field">Značka <input name="make"></label>
+<label class="field">Model <input name="model"></label>
+<label class="field">Rok <input name="year" inputmode="numeric"></label>
+<label class="field">SPZ (nepovinná) <input name="plate"></label>
+<label class="field">VIN (nepovinný) <input name="vin"></label>
+{{if .Sensors}}<label class="field">Senzor tachometru (Home Assistant) <select name="odometer_alias">{{range .Sensors}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>
+<label class="field">Senzor motohodin (Home Assistant) <select name="hours_alias">{{range .Sensors}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select></label>{{end}}
+<label class="field">Kdo to uvidí <select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Přidat</button>
+</form>{{end}}
+{{end}}{{end}}

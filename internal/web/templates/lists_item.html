@@ -1,0 +1,17 @@
+{{define "content"}}{{with .Data.V}}
+<p class="hint"><a href="/lists/{{.I.ListID}}">Zpět na seznam</a> · přidání: {{.I.Author}}</p>
+{{if .CanWrite}}<form method="post" action="/list-items/{{.I.ID}}">
+<input type="hidden" name="version" value="{{.I.Version}}">
+<label class="field">Název<input name="name" value="{{.I.Title}}" required maxlength="200"></label>
+<label class="field">Množství<input name="quantity" value="{{.Quantity}}" inputmode="decimal" maxlength="12"></label>
+<label class="field">Jednotka<input name="unit" value="{{.Unit}}" maxlength="20" placeholder="ks, g, kg, ml, l, bal"></label>
+<label class="field">Oddělení<input name="section" value="{{.I.Section}}" maxlength="60"></label>
+<label class="field">Poznámka<input name="note" value="{{.I.Note}}" maxlength="500"></label>
+<button>Uložit</button>
+</form>
+{{if ne .I.State "removed"}}<form method="post" action="/list-items/{{.I.ID}}/remove">
+<input type="hidden" name="version" value="{{.I.Version}}">
+<button class="secondary">Odstranit ze seznamu</button>
+</form>{{end}}
+{{else}}<p>{{.I.Summary}}</p>{{if .I.Note}}<p>{{.I.Note}}</p>{{end}}{{end}}
+{{end}}{{end}}

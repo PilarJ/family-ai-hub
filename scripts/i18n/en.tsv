@@ -1,0 +1,804 @@
+Použití: ./hub <příkaz> [--demo | --prod | --env JMÉNO] [volby]	Usage: ./hub <command> [--demo | --prod | --env NAME] [options]
+install --demo|--prod [--port N] [--answers SOUBOR]   instalace, opakování zachová data	install --demo|--prod [--port N] [--answers FILE]     installation, repeating it keeps the data
+start | stop | logs [SLUŽBA] [--task ID] [--tail N]	start | stop | logs [SERVICE] [--task ID] [--tail N]
+invite [ÚČET]                                         jednorázová pozvánka / nový uživatel	invite [ACCOUNT]                                      one-time invitation / new user
+admin ...                                             hubd admin (účty, uzly, připojení)	admin ...                                             hubd admin (accounts, nodes, connections)
+backup                                                šifrovaná záloha	backup                                                encrypted backup
+backup-schedule [--hours N] [--keep N]                pravidelné zálohy	backup-schedule [--hours N] [--keep N]                regular backups
+restore --check SOUBOR [--key KLÍČ]                   zkušební obnova do izolovaného projektu	restore --check FILE [--key KEY]                      trial restore into an isolated project
+restore --replace SOUBOR [--key KLÍČ] [--work]        obnova přes stávající data	restore --replace FILE [--key KEY] [--work]           restore over the existing data
+restore --compromised SOUBOR [--key KLÍČ] [--work]    po napadení: jen ze zálohy, přihlášení a tokeny zruší	restore --compromised FILE [--key KEY] [--work]       after a compromise: from the backup only, sessions and tokens are cancelled
+update [--unsigned] VERZE|SOUBOR.tar.gz               aktualizace; --unsigned jen pro vlastní sestavení	update [--unsigned] VERSION|FILE.tar.gz               update; --unsigned only for your own build
+tunnel enable|disable|rotate-token|status             vzdálený přístup (Cloudflare Tunnel)	tunnel enable|disable|rotate-token|status             remote access (Cloudflare Tunnel)
+work enable|disable|admin ...                         oddělená firemní část	work enable|disable|admin ...                         separate company part
+panel on|off|status                                   přístup Home Assistantu z domácí sítě	panel on|off|status                                   access of Home Assistant from the home network
+update-agent run|enable|disable|status                pomocník pro aktualizace ze stránky Nastavení	update-agent run|enable|disable|status                helper for updates from the Settings page
+language en|cs                                        jazyk Hubu a příkazu ./hub	language en|cs                                        language of the Hub and of the ./hub command
+uninstall [--purge]                                   --purge smaže i data	uninstall [--purge]                                   --purge deletes the data too
+[ $# -ge 2 ] || die "--env potřebuje jméno"	[ $# -ge 2 ] || die "--env needs a name"
+warn "probíhá nebo není dokončená obnova či aktualizace; dokončí ji nebo vrátí další příkaz ./hub start"	warn "a restore or an update is running or has not been finished; the next ./hub start will finish it or take it back"
+uninstall:--purge) ! journal_busy || die "probíhá jiná operace ./hub" ;;	uninstall:--purge) ! journal_busy || die "another ./hub operation is running" ;;
+die "neznámý příkaz: $cmd"	die "unknown command: $cmd"
+warn "velikost dat aplikace ($1) se nepodařilo změřit včas; zatím běží dál, příště se změří znovu"	warn "the data size of the app ($1) could not be measured in time; it keeps running for now and will be measured again next time"
+warn "velikost dat aplikace ($1) se podruhé po sobě nepodařilo změřit včas: aplikace se zastaví (docs/mcp-servers.md)"	warn "the data size of the app ($1) could not be measured in time for the second time in a row: the app will be stopped (docs/mcp-servers.md)"
+over) echo "Instalace zabrala víc místa, než aplikace smí ($limit MB)." ;;	over) echo "The installation took more space than the app is allowed ($limit MB)." ;;
+*) echo "Místo, které instalace zabrala, nelze ověřit proti limitu $limit MB: velikost nejde změřit." ;;	*) echo "The space taken by the installation cannot be checked against the limit of $limit MB: its size cannot be measured." ;;
+echo "Trvalo to déle než povolených $limit sekund."	echo "It took longer than the allowed $limit seconds."
+echo "Na disku Dockeru není dost volného místa (rezerva $reserve MB), nebo ho nejde zjistit."	echo "There is not enough free space on the disk of Docker (reserve $reserve MB), or it cannot be determined."
+echo "Obraz chce vlastní svazek mimo /data, nebo to nejde zjistit." >&2	echo "The image wants a volume of its own outside /data, or this cannot be determined." >&2
+echo "Obrazy se stahují jen z docker.io, ghcr.io, quay.io, mcr.microsoft.com, registry.k8s.io a gcr.io. Jiný registr povolte na tomto počítači: ./hub apps allow-registry HOST, potom aplikaci v Nastavení uložte znovu."	echo "Images are only downloaded from docker.io, ghcr.io, quay.io, mcr.microsoft.com, registry.k8s.io and gcr.io. Allow another registry on this computer: ./hub apps allow-registry HOST, then save the app in Settings again."
+echo "Obraz má části, které by se stahovaly z jiných adres, než je jeho registr. Takový obraz Hub nestahuje."	echo "The image has parts that would be downloaded from addresses other than its registry. The Hub does not download such an image."
+echo "Obraz je větší, než aplikace smí ($limit MB stlačených dat)."	echo "The image is larger than the app is allowed ($limit MB of compressed data)."
+echo "Registr neřekl, který obraz to je a jak je velký, proto se nestahuje."	echo "The registry did not say which image this is and how large it is, so it is not downloaded."
+echo "Rozbalený obraz zabírá víc, než aplikace smí ($limit MB), nebo to nejde zjistit."	echo "The unpacked image takes more space than the app is allowed ($limit MB), or this cannot be determined."
+echo "Obraz, který je jen na tomto počítači, musíte nejdřív povolit: ./hub apps allow-local $ref, potom aplikaci v Nastavení uložte znovu."	echo "An image that exists only on this computer has to be allowed first: ./hub apps allow-local $ref, then save the app in Settings again."
+esac </dev/null || warn "místní aplikace: krok $verb $a se nezdařil"	esac </dev/null || warn "local apps: the step $verb $a failed"
+[ "$result" -ne 3 ] || { warn "práce s místními aplikacemi byla přerušena" && return 0; }	[ "$result" -ne 3 ] || { warn "the work with local apps was interrupted" && return 0; }
+[ "$result" -ne 0 ] || apps_images_clean || warn "nepoužité obrazy aplikací se nepodařilo odstranit"	[ "$result" -ne 0 ] || apps_images_clean || warn "unused app images could not be removed"
+[ "$rc" != 75 ] || { warn "práce s místními aplikacemi byla přerušena" && return 0; }	[ "$rc" != 75 ] || { warn "the work with local apps was interrupted" && return 0; }
+die() { printf 'Chyba: %s\n' "$(printable "$*")" >&2; exit 1; }	die() { printf 'Error: %s\n' "$(printable "$*")" >&2; exit 1; }
+warn() { printf 'Varování: %s\n' "$(printable "$*")" >&2; }	warn() { printf 'Warning: %s\n' "$(printable "$*")" >&2; }
+[ -d "$HUB_HOME" ] || die "soubor $HUB_POINTER odkazuje na složku \"$HUB_HOME\", která neexistuje. Vraťte ji na místo (nebo cestu v souboru opravte); ukazatel smažte jen tehdy, když o data nestojíte."	[ -d "$HUB_HOME" ] || die "the file $HUB_POINTER points to the directory \"$HUB_HOME\", which does not exist. Put it back (or correct the path in the file); delete the pointer only if you do not need the data."
+[ "$count" -ge 1 ] || die "v $HUB_HOME není žádná instalace (./hub install --demo nebo --prod)"	[ "$count" -ge 1 ] || die "there is no installation in $HUB_HOME (./hub install --demo or --prod)"
+[ "$count" -eq 1 ] || die "je více instalací, zvolte --demo, --prod nebo --env JMÉNO: $(printf '%s' "$found" | tr '\n' ' ')"	[ "$count" -eq 1 ] || die "there are several installations, choose --demo, --prod or --env NAME: $(printf '%s' "$found" | tr '\n' ' ')"
+valid_env_name "$ENV_NAME" || die "neplatné jméno prostředí: $ENV_NAME"	valid_env_name "$ENV_NAME" || die "invalid environment name: $ENV_NAME"
+[ -f "$ENV_DIR/env" ] || die "prostředí $ENV_NAME není nainstalované ($ENV_DIR)"	[ -f "$ENV_DIR/env" ] || die "the environment $ENV_NAME is not installed ($ENV_DIR)"
+'*) die "hodnota $1 nesmí obsahovat apostrof ani konec řádku" ;;	'*) die "the value $1 must not contain an apostrophe or a line break" ;;
+value="$(env_get "$key")" || die "nelze přečíst $ENV_DIR/env"	value="$(env_get "$key")" || die "cannot read $ENV_DIR/env"
+HUB_LANG="$(env_get HUB_LANG)" || die "nelze přečíst $ENV_DIR/env"	HUB_LANG="$(env_get HUB_LANG)" || die "cannot read $ENV_DIR/env"
+COMPOSE_PROFILES="$(env_get HUB_PROFILES)" || die "nelze přečíst $ENV_DIR/env"	COMPOSE_PROFILES="$(env_get HUB_PROFILES)" || die "cannot read $ENV_DIR/env"
+[ -f "$REL_DIR/compose/compose.yaml" ] || die "chybí soubory vydání $1 v $REL_DIR"	[ -f "$REL_DIR/compose/compose.yaml" ] || die "the files of release $1 are missing in $REL_DIR"
+die "nelze zapsat $file"	die "cannot write $file"
+id="$(installation_id)" && [ -n "$id" ] || die "nelze přečíst $file; nic se nezměnilo"	id="$(installation_id)" && [ -n "$id" ] || die "cannot read $file; nothing was changed"
+die "v Dockeru nelze zjistit, komu patří projekt $(project) (docker volume inspect $(owner_volume)); nic se nezměnilo"	die "cannot find out in Docker who owns the project $(project) (docker volume inspect $(owner_volume)); nothing was changed"
+die "projekt $(project) v tomto Dockeru patří jiné instalaci (svazek $(owner_volume)), nic se nezměnilo. Použijte HUB_HOME té instalace, nebo jiné --env. Pokud ta instalace už neexistuje, postupujte podle docs/operations.md, oddíl Project reservation in Docker."	die "the project $(project) in this Docker belongs to another installation (volume $(owner_volume)), nothing was changed. Use the HUB_HOME of that installation, or another --env. If that installation no longer exists, follow docs/operations.md, section Project reservation in Docker."
+ensure_demo_token || warn "token simulátoru nelze uložit"	ensure_demo_token || warn "the simulator token cannot be saved"
+warn "složku místních aplikací nelze připravit"	warn "the directory of local apps cannot be prepared"
+warn "Dockeru došly adresní rozsahy pro nové sítě. Odstraňte nepoužívaná prostředí (./hub uninstall) nebo nepoužívané sítě (docker network prune smaže všechny, i cizí), případně zvětšete \"default-address-pools\" v nastavení démona. Postup: docs/operations.md."	warn "Docker has run out of address ranges for new networks. Remove environments you do not use (./hub uninstall) or unused networks (docker network prune deletes all of them, including those of others), or enlarge \"default-address-pools\" in the settings of the daemon. Steps: docs/operations.md."
+warn "některý port je obsazený jiným programem; u instalace zvolte jiný pomocí --port."	warn "a port is used by another program; choose another one at installation with --port."
+warn "služba $s běží, ale její port nejde zveřejnit (obsazený port nebo adresa?)"	warn "the service $s is running, but its port cannot be published (port in use or wrong address?)"
+local out="Obnova po napadení nedokončena: služby zůstávají zastavené."	local out="The restore after a compromise is not finished: the services stay stopped."
+local restore="./hub restore --env $ENV_NAME --compromised ZÁLOHA"	local restore="./hub restore --env $ENV_NAME --compromised BACKUP"
+! family_pending || out="$out Zbývá obnovit rodinnou část: $restore."	! family_pending || out="$out The family part still has to be restored: $restore."
+! work_pending || out="$out Zbývá obnovit firemní část: $restore --work (bez použitelné zálohy ji vypněte: ./hub work disable --env $ENV_NAME)."	! work_pending || out="$out The company part still has to be restored: $restore --work (without a usable backup turn it off: ./hub work disable --env $ENV_NAME)."
+warn "služba vzdáleného přístupu se nespustila (./hub logs cloudflared); ostatní běží"	warn "the remote access service did not start (./hub logs cloudflared); the others are running"
+warn "plánovač záloh ($s) se nepodařilo obnovit: ./hub start --env $ENV_NAME"	warn "the backup scheduler ($s) could not be renewed: ./hub start --env $ENV_NAME"
+profiles="$(env_get HUB_PROFILES)" || die "nelze přečíst $ENV_DIR/env"	profiles="$(env_get HUB_PROFILES)" || die "cannot read $ENV_DIR/env"
+printf '%s\nPro potvrzení napište přesně "%s": ' "$2" "$1" >&2	printf '%s\nTo confirm, type exactly "%s": ' "$2" "$1" >&2
+[ "$answer" = "$1" ] || die "nepotvrzeno, nic se nezměnilo"	[ "$answer" = "$1" ] || die "not confirmed, nothing was changed"
+-e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1[SKRYTO]/g' \	-e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1[HIDDEN]/g' \
+-e 's#(postgres(ql)?://[^:/@ "]+:)[^@ "]+@#\1[SKRYTO]@#g' \	-e 's#(postgres(ql)?://[^:/@ "]+:)[^@ "]+@#\1[HIDDEN]@#g' \
+-e 's/AGE-SECRET-KEY-1[A-Z0-9]+/[SKRYTO]/g' \	-e 's/AGE-SECRET-KEY-1[A-Z0-9]+/[HIDDEN]/g' \
+-e 's#/(invite|approve)/[A-Za-z0-9._~-]+#/\1/[SKRYTO]#g' \	-e 's#/(invite|approve)/[A-Za-z0-9._~-]+#/\1/[HIDDEN]#g' \
+-e 's/eyJ[A-Za-z0-9+\/=._-]{20,}/[SKRYTO]/g' \	-e 's/eyJ[A-Za-z0-9+\/=._-]{20,}/[HIDDEN]/g' \
+-e 's/hub[a-z]{0,4}_[A-Za-z0-9_-]{20,}/[SKRYTO]/g' \	-e 's/hub[a-z]{0,4}_[A-Za-z0-9_-]{20,}/[HIDDEN]/g' \
+-e 's/((access_token|refresh_token|id_token|client_secret|code_verifier|code|token|password)=)[^&" ]+/\1[SKRYTO]/g' \	-e 's/((access_token|refresh_token|id_token|client_secret|code_verifier|code|token|password)=)[^&" ]+/\1[HIDDEN]/g' \
+-e 's/("(access_token|refresh_token|id_token|client_secret|token|password|authorization)": *")[^"]*"/\1[SKRYTO]"/g' |	-e 's/("(access_token|refresh_token|id_token|client_secret|token|password|authorization)": *")[^"]*"/\1[HIDDEN]"/g' |
+[ $# -eq 0 ] || die "použití: ./hub backup"	[ $# -eq 0 ] || die "usage: ./hub backup"
+file="$(run_backup hub ops)" || die "záloha selhala"	file="$(run_backup hub ops)" || die "the backup failed"
+info "Záloha: $file"	info "Backup: $file"
+file="$(run_backup work work-scheduler)" || die "záloha firemní části selhala"	file="$(run_backup work work-scheduler)" || die "the backup of the company part failed"
+info "Záloha firemní části: $file"	info "Backup of the company part: $file"
+warn "záloha dat místních aplikací selhala: databáze zálohované jsou, data aplikací ne (./hub doctor)"	warn "the backup of the data of local apps failed: the databases are backed up, the app data are not (./hub doctor)"
+info "Zkopírujte zálohu i mimo tento počítač. Zkouška obnovy: ./hub restore --env $ENV_NAME --check $ENV_DIR/backups/..."	info "Copy the backup to somewhere outside this computer too. Trial restore: ./hub restore --env $ENV_NAME --check $ENV_DIR/backups/..."
+chown_runtime "$1"; } || die "soubory pro obnovu nelze připravit (plný disk, práva?)"	chown_runtime "$1"; } || die "the files for the restore cannot be prepared (disk full, permissions?)"
+die "záloha neprošla ověřením; nic se nezměnilo (je-li z novější verze Hubu, nejdřív aktualizujte)"	die "the backup did not pass verification; nothing was changed (if it comes from a newer version of the Hub, update first)"
+printf '%s\n' "$manifest" >"$1/manifest.json" || die "manifest zálohy nelze uložit (plný disk?); nic se nezměnilo"	printf '%s\n' "$manifest" >"$1/manifest.json" || die "the backup manifest cannot be saved (disk full?); nothing was changed"
+work) die "tohle je záloha firemní části, použijte ./hub restore --replace SOUBOR --work; nic se nezměnilo" ;;	work) die "this is a backup of the company part, use ./hub restore --replace FILE --work; nothing was changed" ;;
+family) die "tohle je záloha rodinné části, vynechte --work; nic se nezměnilo" ;;	family) die "this is a backup of the family part, leave out --work; nothing was changed" ;;
+*) die "ze zálohy nelze poznat, zda patří rodinné, nebo firemní části; nic se nezměnilo" ;;	*) die "the backup does not tell whether it belongs to the family or the company part; nothing was changed" ;;
+warn "současnou databázi nelze přečíst, ponechávám nastavení této instalace a ze zálohy doplním jen chybějící"	warn "the current database cannot be read; the settings of this installation are kept and only missing ones are taken from the backup"
+warn "záloha neobsahuje soubory, na které její nastavení odkazuje:$missing. Certifikát a klíč se NEOBNOVILY a adresa certifikátu se nezměnila; po obnově spusťte ./hub doctor a případně znovu ./hub install."	warn "the backup does not contain the files its settings point to:$missing. The certificate and key were NOT RESTORED and the certificate address was not changed; after the restore run ./hub doctor and, if needed, ./hub install again."
+warn "starší databáze bez zálohy zůstává na serveru $(realm_postgres "$1") jako $kept"	warn "an older database without a backup stays on the server $(realm_postgres "$1") as $kept"
+apps_stop_all || die "zastavení služeb selhalo"	apps_stop_all || die "stopping the services failed"
+work-worker work-api work-scheduler work-adapter || die "zastavení služeb selhalo"	work-worker work-api work-scheduler work-adapter || die "stopping the services failed"
+die "databázi nelze spustit, nic se nezměnilo. Postup: docs/recovery.md"	die "the database cannot be started, nothing was changed. Steps: docs/recovery.md"
+info "Stav před obnovou uložen do $file"	info "The state before the restore was saved to $file"
+confirm_typed "bez zálohy $ENV_NAME" "Bezpečnostní záloha současného stavu SELHALA (poškozená nebo prázdná databáze, plný disk). Když budete pokračovat, o současný stav můžete nenávratně přijít."	confirm_typed "without backup $ENV_NAME" "The safety backup of the current state FAILED (damaged or empty database, disk full). If you continue, the current state may be lost for good."
+jput keep_prev 1 || die "záznam obnovy nelze bezpečně zapsat na disk; nic se nezměnilo"	jput keep_prev 1 || die "the restore record cannot be written to disk safely; nothing was changed"
+error_message = 'Obnova ze zálohy přerušila zápis změny. Zkontrolujte cíl a zadejte úkol znovu.'	error_message = 'A restore from a backup interrupted the writing of the change. Check the target and enter the task again.'
+SELECT id, 'applying', 'failed', 'obnova ze zálohy' FROM stopped;	SELECT id, 'applying', 'failed', 'restore from a backup' FROM stopped;
+prepare_database "$r" || die "obnova selhala, stávající data zůstala beze změny; po odstranění příčiny příkaz opakujte"	prepare_database "$r" || die "the restore failed, the existing data were not changed; remove the cause and repeat the command"
+*) die "obnovenou databázi nelze přečíst; nic se nezměnilo" ;;	*) die "the restored database cannot be read; nothing was changed" ;;
+prepare_files "$r" || die "soubory z této zálohy nelze připravit; nic se nezměnilo"	prepare_files "$r" || die "the files from this backup cannot be prepared; nothing was changed"
+die "připravené soubory neodpovídají záloze; nic se nezměnilo"	die "the prepared files do not match the backup; nothing was changed"
+die "místní certifikační autorita po obnově by nebyla použitelná (chybí certifikát nebo klíč, případně k sobě nepatří); nic se nezměnilo. Přesuňte $ENV_DIR/ca/ca.crt a ca.key jinam (obnova pak vezme pár ze zálohy) a příkaz opakujte"	die "the local certificate authority would not be usable after the restore (the certificate or key is missing, or they do not belong together); nothing was changed. Move $ENV_DIR/ca/ca.crt and ca.key elsewhere (the restore then takes the pair from the backup) and repeat the command"
+die "nastavení aktualizací nelze upravit; nic se nezměnilo"	die "the update settings cannot be changed; nothing was changed"
+die "volbu částí nelze přečíst; nic se nezměnilo"	die "the choice of parts cannot be read; nothing was changed"
+die "volbu přístupu z domácí sítě nelze přečíst; nic se nezměnilo"	die "the choice of access from the home network cannot be read; nothing was changed"
+die "část MCP servery nelze v obnoveném stavu vypnout; nic se nezměnilo"	die "the MCP servers part cannot be turned off in the restored state; nothing was changed"
+die "vzdálený přístup nelze v obnoveném stavu vypnout; nic se nezměnilo"	die "remote access cannot be turned off in the restored state; nothing was changed"
+die "tajné klíče nelze vyměnit; nic se nezměnilo"	die "the secret keys cannot be replaced; nothing was changed"
+die "klíč k souborům nelze zapsat; nic se nezměnilo"	die "the files key cannot be written; nothing was changed"
+[ "$1" = work ] || adopt_files_key "$ENV_DIR/journal/new" || die "klíč k souborům nelze zapsat; nic se nezměnilo"	[ "$1" = work ] || adopt_files_key "$ENV_DIR/journal/new" || die "the files key cannot be written; nothing was changed"
+die "uložené soubory ze zálohy nejdou otevřít klíčem secrets/files_key (chybí, je jiný, nebo je záloha poškozená); nic se nezměnilo. Je-li klíč na tomto počítači poškozený nebo cizí, přesuňte $ENV_DIR/secrets/files_key jinam (obnova pak vezme klíč ze zálohy) a příkaz opakujte"	die "the stored files from the backup cannot be opened with the key secrets/files_key (it is missing, it is a different one, or the backup is damaged); nothing was changed. If the key on this computer is damaged or foreign, move $ENV_DIR/secrets/files_key elsewhere (the restore then takes the key from the backup) and repeat the command"
+journal_phase switch || die "záznam obnovy nelze bezpečně zapsat na disk; nic se nezměnilo"	journal_phase switch || die "the restore record cannot be written to disk safely; nothing was changed"
+swap_database "$r" || die "přepnutí databáze selhalo"	swap_database "$r" || die "switching the database failed"
+sync_state "$ENV_DIR/journal/new" "$ENV_DIR" || die "obnovené soubory nelze zapsat"	sync_state "$ENV_DIR/journal/new" "$ENV_DIR" || die "the restored files cannot be written"
+warn "některá povinná služba nové verze nenaběhla (./hub logs, ./hub logs scheduler)"	warn "a required service of the new version did not come up (./hub logs, ./hub logs scheduler)"
+warn "adresu $HUB_BIND:$HUB_PORT nelze obsadit (obsazený port nebo adresa, která tomuto počítači nepatří)"	warn "the address $HUB_BIND:$HUB_PORT cannot be used (port in use, or an address that does not belong to this computer)"
+confirmed="Verze $(cat "$ENV_DIR/current") i data jsou potvrzené a zůstávají"	confirmed="Version $(cat "$ENV_DIR/current") and the data are confirmed and stay in place"
+help="Po odstranění příčiny spusťte ./hub start --env $ENV_NAME a zkontrolujte ./hub doctor --env $ENV_NAME."	help="After removing the cause run ./hub start --env $ENV_NAME and check ./hub doctor --env $ENV_NAME."
+die "$confirmed, ale Hub NENÍ dostupný: rozhraní se nepodařilo zveřejnit (obsazený port nebo adresa?). $help"	die "$confirmed, but the Hub is NOT available: the interface could not be published (port in use or wrong address?). $help"
+die "$confirmed, ale některá povinná služba (například plánovač záloh) neběží. Důvod: ./hub logs. $help"	die "$confirmed, but a required service (for example the backup scheduler) is not running. Reason: ./hub logs. $help"
+warn "některá volitelná služba nenaběhla (./hub status --env $ENV_NAME, ./hub logs); data tím dotčena nejsou"	warn "an optional service did not come up (./hub status --env $ENV_NAME, ./hub logs); the data are not affected"
+warn "plánovač záloh firemní části neběží (./hub logs work-scheduler); rodinná část tím dotčena není"	warn "the backup scheduler of the company part is not running (./hub logs work-scheduler); the family part is not affected"
+--check) mode=check && file="${2:?--check potřebuje soubor}" && shift ;;	--check) mode=check && file="${2:?--check needs a file}" && shift ;;
+--key) key="${2:?--key potřebuje soubor}" && shift ;;	--key) key="${2:?--key needs a file}" && shift ;;
+-*) die "neznámá volba: $1" ;;	-*) die "unknown option: $1" ;;
+[ -n "$mode" ] && [ -n "$file" ] || die "použití: ./hub restore --check SOUBOR | --replace SOUBOR | --compromised SOUBOR [--key KLÍČ] [--work]"	[ -n "$mode" ] && [ -n "$file" ] || die "usage: ./hub restore --check FILE | --replace FILE | --compromised FILE [--key KEY] [--work]"
+[ -f "$file" ] || die "soubor zálohy nenalezen: $file"	[ -f "$file" ] || die "backup file not found: $file"
+[ -f "$key" ] || die "obnovovací klíč nenalezen; zadejte --key SOUBOR"	[ -f "$key" ] || die "recovery key not found; enter --key FILE"
+[ "$COMPROMISED" = 1 ] && [ -e "$ENV_DIR/compromised-work" ] || die "firemní část není zapnutá"	[ "$COMPROMISED" = 1 ] && [ -e "$ENV_DIR/compromised-work" ] || die "the company part is not turned on"
+[ "$COMPROMISED" = 1 ] || die "nejdřív je potřeba dokončit předchozí obnovu dat aplikací; nic se nezměnilo"	[ "$COMPROMISED" = 1 ] || die "the previous restore of app data has to be finished first; nothing was changed"
+warn "předchozí obnova dat aplikací zůstává nedokončená, pokračuji v obnově po napadení"	warn "the previous restore of app data stays unfinished, continuing with the restore after a compromise"
+die "záloha dat místních aplikací neprošla ověřením; nic se nezměnilo"	die "the backup of the data of local apps did not pass verification; nothing was changed"
+local warning="Data prostředí $ENV_NAME budou NAHRAZENA obsahem zálohy. Vše novější se ztratí."	local warning="The data of the environment $ENV_NAME will be REPLACED with the contents of the backup. Everything newer will be lost."
+[ "$COMPROMISED" != 1 ] || warning="$warning Ze současné databáze a nastavení se NEPŘEVEZME NIC (ani odvolání po záloze), všechna přihlášení a tokeny se zruší a vzdálený přístup se vypne."	[ "$COMPROMISED" != 1 ] || warning="$warning NOTHING IS CARRIED OVER from the current database and settings (not even what was revoked after the backup), all sessions and tokens are cancelled and remote access is turned off."
+warning="$warning U serverů MCP se zruší oprávnění, schválení nástrojů i přihlášené účty, servery i celá část zůstanou vypnuté."	warning="$warning For MCP servers, permissions, tool approvals and signed-in accounts are cancelled; the servers and the whole part stay turned off."
+[ -z "$untrusted" ] || warning="$warning POZOR: data aplikací$untrusted se ze zálohy neobnoví, zůstanou tak, jak je nechal napadený Hub."	[ -z "$untrusted" ] || warning="$warning CAUTION: the data of the apps$untrusted are not restored from the backup, they stay as the compromised Hub left them."
+die "záznam obnovy nelze bezpečně zapsat na disk; nic se nezměnilo"	die "the restore record cannot be written to disk safely; nothing was changed"
+jput realms "$realm" || die "záznam obnovy nelze bezpečně zapsat na disk; nic se nezměnilo"	jput realms "$realm" || die "the restore record cannot be written to disk safely; nothing was changed"
+dc run --rm -T "$migrate" </dev/null >/dev/null || die "nové heslo databáze nelze nastavit, vracím původní stav"	dc run --rm -T "$migrate" </dev/null >/dev/null || die "the new database password cannot be set, going back to the original state"
+renew_nodes "$realm" || die "nové tokeny uzlů nelze vytvořit, vracím původní stav"	renew_nodes "$realm" || die "new node tokens cannot be created, going back to the original state"
+mcp_compromised_keys || die "klíč brány MCP nelze vyměnit, vracím původní stav"	mcp_compromised_keys || die "the key of the MCP gateway cannot be replaced, going back to the original state"
+apps_forget || die "místní aplikace nelze odstranit, vracím původní stav"	apps_forget || die "local apps cannot be removed, going back to the original state"
+setting_rm host/app-secrets || die "tajné hodnoty aplikací nelze smazat, vracím původní stav"	setting_rm host/app-secrets || die "the secret values of apps cannot be deleted, going back to the original state"
+die "staré požadavky pro pomocníka nelze smazat, vracím původní stav"	die "old requests for the helper cannot be deleted, going back to the original state"
+verify_hidden "$(realm_api "$realm")" || die "Hub se nad obnovenými daty nespustil, vracím původní stav"	verify_hidden "$(realm_api "$realm")" || die "the Hub did not start with the restored data, going back to the original state"
+warn "data místních aplikací se ze zálohy NEOBNOVÍ: nejdřív se musí dokončit dřívější obnova (./hub start --env $ENV_NAME), potom obnovu opakujte"	warn "the data of local apps will NOT BE RESTORED from the backup: an earlier restore has to be finished first (./hub start --env $ENV_NAME), then repeat the restore"
+warn "data místních aplikací se NEOBNOVÍ a zůstanou současná; záloha před obnovou je v $ENV_DIR/backups/apps-pre-restore-*"	warn "the data of local apps will NOT BE RESTORED and stay as they are now; the backup from before the restore is in $ENV_DIR/backups/apps-pre-restore-*"
+die "číslo verze nelze přečíst, vracím původní stav"	die "the version number cannot be read, going back to the original state"
+apps_forget || warn "místní aplikace se nepodařilo připravit na novou instalaci (./hub doctor)"	apps_forget || warn "local apps could not be prepared for a new installation (./hub doctor)"
+warn "část MCP servery se nepodařilo srovnat se zálohou (./hub apps on|off --env $ENV_NAME)"	warn "the MCP servers part could not be matched with the backup (./hub apps on|off --env $ENV_NAME)"
+[ "$reopen" = 0 ] || write_company true || warn "stránka Části Hubu se o změně nedozví"	[ "$reopen" = 0 ] || write_company true || warn "the page Parts of the Hub will not learn about the change"
+info "Připojené servery MCP a místní aplikace jsou po obnově vypnuté, dokud je v Nastavení znovu nezapnete."	info "Connected MCP servers and local apps are off after the restore until you turn them on again in Settings."
+local done_part="Rodinná"	local done_part="Family"
+[ "$realm" != work ] || done_part="Firemní"	[ "$realm" != work ] || done_part="Company"
+info "$done_part část je obnovená. Služby zůstávají zastavené, dokud nebude obnovená i druhá část (viz výše)."	info "$done_part part is restored. The services stay stopped until the other part is restored too (see above)."
+info "Obnova dokončena. Ověřte: ./hub doctor --env $ENV_NAME"	info "The restore is finished. Check: ./hub doctor --env $ENV_NAME"
+bad() { printf 'CHYBA     %s\n' "$(printable "$*")"; DOCTOR_ERRORS=$((DOCTOR_ERRORS + 1)); }	bad() { printf 'ERROR     %s\n' "$(printable "$*")"; DOCTOR_ERRORS=$((DOCTOR_ERRORS + 1)); }
+warning() { printf 'VAROVÁNÍ  %s\n' "$(printable "$*")"; DOCTOR_WARNINGS=$((DOCTOR_WARNINGS + 1)); }	warning() { printf 'WARNING   %s\n' "$(printable "$*")"; DOCTOR_WARNINGS=$((DOCTOR_WARNINGS + 1)); }
+bad "$2: služba $1 neexistuje"	bad "$2: the service $1 does not exist"
+running/starting) warning "$2: služba $1 se teprve spouští" ;;	running/starting) warning "$2: the service $1 is still starting" ;;
+bad "$2: služba $1 je ve stavu $state"	bad "$2: the service $1 is in the state $state"
+bad "Docker Compose $(compose_version) je starý nebo chybí, potřebná je verze $COMPOSE_MIN nebo novější (obnova firemní části by selhala)"	bad "Docker Compose $(compose_version) is old or missing, version $COMPOSE_MIN or newer is needed (a restore of the company part would fail)"
+bad "settings/$1: hodnota nemá platný tvar, nepoužívá se; nastavte ji znovu na stránce Nastavení"	bad "settings/$1: the value is not in a valid form and is not used; set it again on the Settings page"
+bad "settings/${n##*/} nejde číst (práva), záloha ho neobsahuje; opraví ho ./hub start"	bad "settings/${n##*/} cannot be read (permissions), the backup does not contain it; ./hub start repairs it"
+bad "settings/$n není čitelný obyčejný soubor do 1 MiB: nepoužije se a záloha ho neobsahuje; nastavte hodnotu znovu na stránce Nastavení"	bad "settings/$n is not a readable regular file of up to 1 MiB: it is not used and the backup does not contain it; set the value again on the Settings page"
+bad "settings/shared/tunnel.json nemá očekávaný tvar: jestli je vzdálený přístup zapnutý, nelze zjistit (může běžet s dřívějším nastavením). Vypněte ho: ./hub tunnel disable --env $ENV_NAME"	bad "settings/shared/tunnel.json is not in the expected form: it cannot be determined whether remote access is on (it may be running with earlier settings). Turn it off: ./hub tunnel disable --env $ENV_NAME"
+ok "aktualizace z prohlížeče nejsou zapnuté (volitelné: ./hub update-agent enable --env $ENV_NAME)"	ok "updates from the browser are not turned on (optional: ./hub update-agent enable --env $ENV_NAME)"
+ok "pomocník pro aktualizace se ozývá (naposledy $seen)"	ok "the update helper responds (last seen $seen)"
+warning "pomocník pro aktualizace je zapnutý, ale neozývá se (${seen:-ještě nikdy}); záznam je v $ENV_DIR/update-agent/agent.log, znovu ho zapnete přes ./hub update-agent enable --env $ENV_NAME"	warning "the update helper is on but does not respond (${seen:-never yet}); the log is in $ENV_DIR/update-agent/agent.log, turn it on again with ./hub update-agent enable --env $ENV_NAME"
+f="$(sx check </dev/null 2>/dev/null)" || f="settings/ (kontrolu nelze spustit)"	f="$(sx check </dev/null 2>/dev/null)" || f="settings/ (the check cannot be run)"
+ok "práva konfigurace a tajných souborů"	ok "permissions of the configuration and secret files"
+bad "příliš volná práva nebo odkaz místo souboru: $(printf '%s' "$loose" | LC_ALL=C tr '\n' ' ') (chmod 700 na adresář, 600 na soubory)"	bad "permissions too open, or a link instead of a file: $(printf '%s' "$loose" | LC_ALL=C tr '\n' ' ') (chmod 700 for a directory, 600 for files)"
+"$ENV_DIR"/*) [ ! -f "$key" ] || warning "obnovovací klíč leží vedle záloh ($key); přesuňte kopii mimo počítač a tento soubor smažte" ;;	"$ENV_DIR"/*) [ ! -f "$key" ] || warning "the recovery key lies next to the backups ($key); move a copy off this computer and delete this file" ;;
+127.* | localhost | ::1) ok "TLS: nepotřebné, rozhraní jen na tomto počítači" ;;	127.* | localhost | ::1) ok "TLS: not needed, the interface is on this computer only" ;;
+*) bad "rozhraní na $HUB_BIND běží bez TLS" ;;	*) bad "the interface on $HUB_BIND runs without TLS" ;;
+bad "TLS certifikát nebo jeho klíč chybí"	bad "the TLS certificate or its key is missing"
+warning "TLS: platnost nelze ověřit (chybí openssl)"	warning "TLS: the validity cannot be checked (openssl is missing)"
+bad "místní CA vyprší do 30 dnů nebo už vypršela; novou vytvoříte podle docs/operations.md, oddíl Certificate renewal"	bad "the local CA expires within 30 days or has already expired; to create a new one follow docs/operations.md, section Certificate renewal"
+rerun="obnova: $rerun (jméno ponechte, certifikát \"ca\")"	rerun="renewal: $rerun (keep the name, certificate \"ca\")"
+*) rerun="obnova: $rerun a zadejte cestu k novému certifikátu a klíči" ;;	*) rerun="renewal: $rerun and enter the path to the new certificate and key" ;;
+ok "TLS certifikát platí déle než 30 dní"	ok "the TLS certificate is valid for more than 30 days"
+bad "TLS certifikát vyprší do 30 dnů nebo už vypršel; $rerun"	bad "the TLS certificate expires within 30 days or has already expired; $rerun"
+warning "HTTP kontroly přeskočeny (chybí curl)"	warning "HTTP checks skipped (curl is missing)"
+if local_curl /healthz --fail >/dev/null 2>&1; then ok "místní rozhraní odpovídá"; else bad "místní rozhraní neodpovídá na $HUB_BASE_URL"; fi	if local_curl /healthz --fail >/dev/null 2>&1; then ok "the local interface responds"; else bad "the local interface does not respond at $HUB_BASE_URL"; fi
+if local_curl /readyz --fail >/dev/null 2>&1; then ok "databáze a schéma podle aplikace"; else bad "aplikace hlásí, že není připravená (/readyz)"; fi	if local_curl /readyz --fail >/dev/null 2>&1; then ok "database and schema as seen by the application"; else bad "the application reports that it is not ready (/readyz)"; fi
+ok "MCP bez přihlášení odmítá (401 s odkazem na metadata)"	ok "MCP refuses access without sign-in (401 with a link to the metadata)"
+bad "MCP bez přihlášení vrací $code, čekáno 401 s resource_metadata"	bad "MCP without sign-in returns $code, expected 401 with resource_metadata"
+bad "OAuth metadata nejsou dostupná"	bad "OAuth metadata are not available"
+bad "databáze neodpovídá"	bad "the database does not respond"
+ok "databáze přijímá spojení"	ok "the database accepts connections"
+ok "schéma databáze verze $have"	ok "database schema version $have"
+0) ok "schéma $have je novější, ale kompatibilní" ;;	0) ok "the schema $have is newer, but compatible" ;;
+1) bad "schéma databáze je $have, vydání potřebuje $need" ;;	1) bad "the database schema is $have, the release needs $need" ;;
+*) warning "schéma databáze $have je novější než vydání ($need) a nelze zjistit, zda je kompatibilní" ;;	*) warning "the database schema $have is newer than the release ($need) and it cannot be determined whether it is compatible" ;;
+bad "schéma databáze je $have, vydání potřebuje $need"	bad "the database schema is $have, the release needs $need"
+bad "${label}uzly nelze zjistit (databáze neodpovídá)"	bad "${label}nodes cannot be determined (the database does not respond)"
+warning "${label}uzel $name nedostává úkoly: $problem"	warning "${label}node $name does not get tasks: $problem"
+ok "${label}uzel $name je dostupný"	ok "${label}node $name is available"
+warning "${label}uzel $name se neozval déle než 90 s"	warning "${label}node $name has not responded for more than 90 s"
+warning "povinný ${label}$want je odvolaný, jeho úkoly čekají (docs/operations.md, Diagnostics)"	warning "the required ${label}$want is revoked, its tasks are waiting (docs/operations.md, Diagnostics)"
+warning "povinný ${label}$want není registrovaný, jeho úkoly čekají (docs/operations.md, Diagnostics)"	warning "the required ${label}$want is not registered, its tasks are waiting (docs/operations.md, Diagnostics)"
+bad "$2: záznam o poslední záloze je poškozený (backups/last-backup-$1, backups/last-success-$1)"	bad "$2: the record of the last backup is damaged (backups/last-backup-$1, backups/last-success-$1)"
+bad "$2: žádná úspěšná záloha a poslední pokus selhal (./hub logs)"	bad "$2: no successful backup and the last attempt failed (./hub logs)"
+warning "$2: zatím žádná úspěšná záloha"	warning "$2: no successful backup yet"
+bad "$2: soubor poslední zálohy $file chybí nebo je prázdný"	bad "$2: the file of the last backup $file is missing or empty"
+bad "$2: poslední úspěšná záloha je $((age / 3600)) h stará, nastaveno je každých $((interval / 3600)) h"	bad "$2: the last successful backup is $((age / 3600)) h old, it is set to every $((interval / 3600)) h"
+warning "$2: poslední úspěšná záloha je $((age / 3600)) h stará, nastaveno je každých $((interval / 3600)) h"	warning "$2: the last successful backup is $((age / 3600)) h old, it is set to every $((interval / 3600)) h"
+ok "$2: poslední úspěšná před $((age / 3600)) h ($file)"	ok "$2: last successful one $((age / 3600)) h ago ($file)"
+[ ! -f "$failure" ] || warning "$2: poslední pokus o zálohu selhal (./hub logs)"	[ ! -f "$failure" ] || warning "$2: the last backup attempt failed (./hub logs)"
+warning "$2 je NEÚPLNÁ, chybí v ní: $b_left (co je s nimi, ukazuje tento doctor výše)"	warning "$2 is INCOMPLETE, missing in it: $b_left (this doctor shows above what is wrong with them)"
+bad "na disku zbývá méně než 512 MB"	bad "less than 512 MB left on the disk"
+warning "na disku zbývá méně než 2 GB"	warning "less than 2 GB left on the disk"
+ok "volné místo na disku $((free / 1048576)) GB"	ok "free disk space $((free / 1048576)) GB"
+bad "tunel: veřejná adresa chybí nebo nemá tvar https://jméno.doména"	bad "tunnel: the public address is missing or not in the form https://name.domain"
+0) ok "tunel/DNS: $host se překládá" ;;	0) ok "tunnel/DNS: $host resolves" ;;
+2) warning "tunel/DNS: nelze ověřit" ;;	2) warning "tunnel/DNS: cannot be checked" ;;
+*) bad "tunel/DNS: $host se nepřekládá" ;;	*) bad "tunnel/DNS: $host does not resolve" ;;
+ok "tunel/spojení: cloudflared je připojen k Cloudflare"	ok "tunnel/connection: cloudflared is connected to Cloudflare"
+bad "tunel/spojení: cloudflared není připojen (token, odchozí port 7844)"	bad "tunnel/connection: cloudflared is not connected (token, outgoing port 7844)"
+service_health public "tunel/veřejný listener" || true	service_health public "tunnel/public listener" || true
+ok "tunel/OAuth: metadata přes $url jsou správná"	ok "tunnel/OAuth: the metadata through $url are correct"
+bad "tunel/OAuth: přes $url nejsou dostupná správná metadata"	bad "tunnel/OAuth: correct metadata are not available through $url"
+ok "tunel: správa není zvenčí dostupná"	ok "tunnel: the administration is not available from outside"
+bad "tunel: $url/admin vrací $code, čekáno 404"	bad "tunnel: $url/admin returns $code, expected 404"
+[ $# -eq 0 ] || die "použití: ./hub doctor"	[ $# -eq 0 ] || die "usage: ./hub doctor"
+info "Kontrola prostředí $ENV_NAME (verze $(cat "$ENV_DIR/current"))"	info "Checking the environment $ENV_NAME (version $(cat "$ENV_DIR/current"))"
+bad "instalace nebyla dokončena, spusťte znovu ./hub install s volbou --demo nebo --prod"	bad "the installation was not finished, run ./hub install again with the option --demo or --prod"
+bad "Docker daemon neběží"	bad "the Docker daemon is not running"
+bad "uložené soubory a přihlášení ke kalendářům nejdou otevřít klíčem secrets/files_key: klíč ze zálohy získáte postupem v docs/operations.md (Files key)"	bad "stored files and calendar sign-ins cannot be opened with the key secrets/files_key: docs/operations.md (Files key) shows how to get the key from a backup"
+service_health api "rozhraní Hubu" || true	service_health api "Hub interface" || true
+service_health scheduler "plánovač záloh" || true	service_health scheduler "backup scheduler" || true
+service_health ha-adapter "adaptér Home Assistantu" || true	service_health ha-adapter "Home Assistant adapter" || true
+[ -n "$(ha_url)" ] || ok "Home Assistant není nastaven (volitelné; $HUB_BASE_URL/settings)"	[ -n "$(ha_url)" ] || ok "Home Assistant is not set up (optional; $HUB_BASE_URL/settings)"
+ok "Home Assistant není nastaven (volitelné)"	ok "Home Assistant is not set up (optional)"
+service_health ha-sim "simulátor HA" || true	service_health ha-sim "HA simulator" || true
+service_health worker "simulovaný worker" || true	service_health worker "simulated worker" || true
+if tunnel_on; then check_tunnel; else ok "vzdálený přístup vypnutý"; fi	if tunnel_on; then check_tunnel; else ok "remote access is off"; fi
+service_health work-api "firemní rozhraní" || true	service_health work-api "company interface" || true
+service_health work-adapter "firemní adaptér" || true	service_health work-adapter "company adapter" || true
+service_health work-worker "firemní pracovník (work-worker)" || true	service_health work-worker "company worker (work-worker)" || true
+check_nodes work_sql "firemní " name=work-worker	check_nodes work_sql "company " name=work-worker
+*) check_nodes work_sql "firemní " ;;	*) check_nodes work_sql "company " ;;
+service_health work-scheduler "plánovač záloh firemní části (work-scheduler)" || true	service_health work-scheduler "backup scheduler of the company part (work-scheduler)" || true
+check_backup work "záloha firemní části"	check_backup work "backup of the company part"
+check_backup hub "záloha"	check_backup hub "backup"
+info "Chyby: $DOCTOR_ERRORS, varování: $DOCTOR_WARNINGS"	info "Errors: $DOCTOR_ERRORS, warnings: $DOCTOR_WARNINGS"
+(cd "$kept" && sha_sum -c image.sha256 >/dev/null 2>&1) || die "uložený archiv image $1 je poškozený ($kept/image.tar.gz)"	(cd "$kept" && sha_sum -c image.sha256 >/dev/null 2>&1) || die "the stored archive of image $1 is damaged ($kept/image.tar.gz)"
+info "Načítám uložený image verze $1..."	info "Loading the stored image of version $1..."
+docker load -i "$kept/image.tar.gz" >/dev/null || die "načtení image selhalo"	docker load -i "$kept/image.tar.gz" >/dev/null || die "loading the image failed"
+info "Sestavuji image $image ze zdrojů (poprvé to trvá několik minut)..."	info "Building the image $image from source (the first time takes several minutes)..."
+die "sestavení image selhalo"	die "building the image failed"
+info "Načítám image z balíčku..."	info "Loading the image from the package..."
+docker load -i "$tarball" >/dev/null || die "načtení image selhalo"	docker load -i "$tarball" >/dev/null || die "loading the image failed"
+die "image $image${want:+ (sestavení $want)} v Dockeru není a není odkud ho vzít; spusťte příkaz z balíčku verze $1, ze kterého se instalovalo"	die "the image $image${want:+ (build $want)} is not in Docker and there is nowhere to get it from; run the command from the package of version $1 that was used for the installation"
+image_matches "$image" "$want" || die "archiv neobsahuje image $image${want:+ sestavení $want}"	image_matches "$image" "$want" || die "the archive does not contain the image $image${want:+ of build $want}"
+info "Stahuji ${1%@*}..."	info "Downloading ${1%@*}..."
+docker pull --quiet "$1" >/dev/null || die "stažení image selhalo (první instalace potřebuje připojení k internetu)"	docker pull --quiet "$1" >/dev/null || die "downloading the image failed (the first installation needs an internet connection)"
+die "v Dockeru už jsou data prostředí $ENV_NAME, ale v $1 instalace není. Spusťte příkaz s HUB_HOME původní instalace, nebo zvolte jiné --env."	die "Docker already has data of the environment $ENV_NAME, but there is no installation in $1. Run the command with the HUB_HOME of the original installation, or choose another --env."
+current="$(cat "$ENV_DIR/current")" || die "nelze přečíst $ENV_DIR/current; nic se nezměnilo"	current="$(cat "$ENV_DIR/current")" || die "cannot read $ENV_DIR/current; nothing was changed"
+die "prostředí $ENV_NAME má nainstalované jiné sestavení verze $1. Zopakujte ./hub install z původního balíčku, nebo aktualizujte balíčkem s vyšším číslem verze přes ./hub update"	die "the environment $ENV_NAME has another build of version $1 installed. Repeat ./hub install from the original package, or update with a package of a higher version number using ./hub update"
+die "nainstalovaná je verze $current; na verzi $1 přejděte přes ./hub update"	die "version $current is installed; go to version $1 with ./hub update"
+local advice="U Colimy přidejte adresář do \"mounts\" (colima start --edit), nebo nastavte HUB_HOME do už sdíleného adresáře."	local advice="With Colima add the directory to \"mounts\" (colima start --edit), or set HUB_HOME to a directory that is already shared."
+{ [ "$HUB_HOME_FROM" = default ] && [ -z "$(list_envs)" ]; } || die "Docker nevidí soubory v $HUB_HOME. $advice"	{ [ "$HUB_HOME_FROM" = default ] && [ -z "$(list_envs)" ]; } || die "Docker does not see the files in $HUB_HOME. $advice"
+(umask 077 && mkdir -p "$local_home") 2>/dev/null || die "Docker nevidí soubory v $HUB_HOME. $advice"	(umask 077 && mkdir -p "$local_home") 2>/dev/null || die "Docker does not see the files in $HUB_HOME. $advice"
+die "Docker nevidí soubory v $HUB_HOME ani v $local_home. $advice"	die "Docker does not see the files in $HUB_HOME or in $local_home. $advice"
+info "Docker nevidí $HUB_HOME. Data ukládám do $local_home a cestu jsem zapsal do $HUB_POINTER."	info "Docker does not see $HUB_HOME. The data are stored in $local_home and the path was written to $HUB_POINTER."
+info "Složku balíčku proto nemažte: jsou v ní data, tajné údaje i zálohy."	info "So do not delete the package directory: it holds the data, the secrets and the backups."
+command -v docker >/dev/null 2>&1 || die "chybí docker (na macOS např. Colima a docker CLI)"	command -v docker >/dev/null 2>&1 || die "docker is missing (on macOS for example Colima and the docker CLI)"
+docker info >/dev/null 2>&1 || die "Docker daemon neběží nebo k němu nemáte přístup (colima start)"	docker info >/dev/null 2>&1 || die "the Docker daemon is not running or you have no access to it (colima start)"
+compose_supported || die "Docker Compose (příkaz \"docker compose\") chybí nebo je starý (nalezeno: $(compose_version)). Potřebná je verze $COMPOSE_MIN nebo novější."	compose_supported || die "Docker Compose (the command \"docker compose\") is missing or old (found: $(compose_version)). Version $COMPOSE_MIN or newer is needed."
+[ "$arch" != unsupported ] || die "nepodporovaná architektura, je potřeba arm64 nebo amd64"	[ "$arch" != unsupported ] || die "unsupported architecture, arm64 or amd64 is needed"
+(umask 077 && mkdir -p "$HUB_HOME") || die "nelze vytvořit $HUB_HOME"	(umask 077 && mkdir -p "$HUB_HOME") || die "cannot create $HUB_HOME"
+[ -w "$HUB_HOME" ] || die "do $HUB_HOME nelze zapisovat"	[ -w "$HUB_HOME" ] || die "cannot write to $HUB_HOME"
+[ "$free_kb" -ge 1048576 ] || die "na disku s $HUB_HOME je méně než 1 GB volného místa"	[ "$free_kb" -ge 1048576 ] || die "there is less than 1 GB of free space on the disk with $HUB_HOME"
+[ "$free_kb" -ge 5242880 ] || warn "na disku je méně než 5 GB volného místa"	[ "$free_kb" -ge 5242880 ] || warn "there is less than 5 GB of free space on the disk"
+[ "$mem" -ge 1800000000 ] || die "Docker má méně než 2 GB paměti"	[ "$mem" -ge 1800000000 ] || die "Docker has less than 2 GB of memory"
+[ "$mem" -ge 3900000000 ] || warn "Docker má méně než 4 GB paměti (Colima: colima start --memory 4)"	[ "$mem" -ge 3900000000 ] || warn "Docker has less than 4 GB of memory (Colima: colima start --memory 4)"
+printf 'zadejte IP adresu, například 127.0.0.1'	printf 'enter an IP address, for example 127.0.0.1'
+printf 'zadejte číslo od 1 do 65535'	printf 'enter a number from 1 to 65535'
+printf 'port %s je obsazený, zvolte jiný' "$2"	printf 'port %s is in use, choose another one' "$2"
+printf 'neznámé časové pásmo, zadejte například Europe/Prague'	printf 'unknown time zone, enter for example Europe/Prague'
+[ -n "$ANSWERS" ] || printf 'zadejte jméno nebo IP adresu tohoto počítače v domácí síti'	[ -n "$ANSWERS" ] || printf 'enter the name or IP address of this computer on the home network'
+matches '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' "$2" || printf 'zadejte jen jméno nebo IP adresu, bez https:// a bez portu'	matches '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$' "$2" || printf 'enter only the name or IP address, without https:// and without a port'
+case "$2" in '' | ca | ponechat) ;; *) [ -f "$2" ] || printf 'soubor s certifikátem nenalezen' ;; esac	case "$2" in '' | ca | ponechat) ;; *) [ -f "$2" ] || printf 'certificate file not found' ;; esac
+TLS_KEY) [ -f "$2" ] || printf 'soubor s klíčem nenalezen' ;;	TLS_KEY) [ -f "$2" ] || printf 'key file not found' ;;
+ISSUER) [ "$2" = local ] || matches "^https?://[^/[:space:]'][^[:space:]']*\$" "$2" || printf 'zadejte "local", nebo adresu začínající https://' ;;	ISSUER) [ "$2" = local ] || matches "^https?://[^/[:space:]'][^[:space:]']*\$" "$2" || printf 'enter "local", or an address starting with https://' ;;
+OIDC_CLIENT_ID | OIDC_NAME) case "$2" in *"'"*) printf 'bez apostrofu' ;; esac ;;	OIDC_CLIENT_ID | OIDC_NAME) case "$2" in *"'"*) printf 'no apostrophes' ;; esac ;;
+printf 'jen malá písmena bez háčků a čárek, číslice, _ a -, na začátku písmeno, nejvýše 32 znaků; například adam'	printf 'only lowercase letters without accents, digits, _ and -, starting with a letter, at most 32 characters; for example adam'
+printf 'jméno je potřeba, například adam'	printf 'a name is needed, for example adam'
+printf 'bez tabulátorů a jiných řídicích znaků'	printf 'no tabs or other control characters'
+printf 'nejvýše 80 znaků'	printf 'at most 80 characters'
+HA_URL) [ -z "$2" ] || matches_value "$HA_URL_RE" "$2" || printf 'zadejte adresu začínající http:// nebo https://, nebo jen Enter' ;;	HA_URL) [ -z "$2" ] || matches_value "$HA_URL_RE" "$2" || printf 'enter an address starting with http:// or https://, or just press Enter' ;;
+REMOTE | UPDATE_AGENT) case "$2" in ano | ne) ;; *) printf 'napište ano nebo ne' ;; esac ;;	REMOTE | UPDATE_AGENT) case "$2" in ano | ne) ;; *) printf 'type yes or no' ;; esac ;;
+printf 'to je složka, zadejte cestu k souboru'	printf 'this is a directory, enter the path to a file'
+printf 'soubor už existuje, zvolte jiný'	printf 'the file already exists, choose another one'
+read_hidden "$2 (vstup se nezobrazuje, Enter = přeskočit): " value	read_hidden "$2 (the input is not shown, Enter = skip): " value
+[ -z "$ANSWERS" ] || die "soubor s odpověďmi, $1: $problem"	[ -z "$ANSWERS" ] || die "answers file, $1: $problem"
+'*) die "adresa ani port nesmí obsahovat apostrof ani konec řádku" ;; esac	'*) die "neither the address nor the port may contain an apostrophe or a line break" ;; esac
+) && mv "$tmp" "$ENV_DIR/env" && chown_runtime "$ENV_DIR/env" || die "nastavení adresy nelze uložit"	) && mv "$tmp" "$ENV_DIR/env" && chown_runtime "$ENV_DIR/env" || die "the address setting cannot be saved"
+ask BIND "Adresa, na které má Hub naslouchat (127.0.0.1 = jen tento počítač)" "$(current HUB_BIND 127.0.0.1)"	ask BIND "Address the Hub should listen on (127.0.0.1 = this computer only)" "$(current HUB_BIND 127.0.0.1)"
+ask TIMEZONE "Časové pásmo" "$(current HUB_TIMEZONE Europe/Prague)"	ask TIMEZONE "Time zone" "$(current HUB_TIMEZONE Europe/Prague)"
+ask HOSTNAME "Jméno nebo IP adresa, pod kterou budou klienti Hub volat" "$host"	ask HOSTNAME "Name or IP address that clients will use to reach the Hub" "$host"
+ask TLS_CERT "Certifikát (cesta k vlastnímu, \"ca\" = místní CA, \"ponechat\" = současný)" "$mode"	ask TLS_CERT "Certificate (path to your own, \"ca\" = local CA, \"keep\" = the current one)" "$mode"
+ask TLS_CERT "Vlastní certifikát (cesta, Enter = vytvořit místní CA)" ""	ask TLS_CERT "Your own certificate (path, Enter = create a local CA)" ""
+[ -z "$ANS_TLS_CERT" ] || ask TLS_KEY "Soukromý klíč k certifikátu" ""	[ -z "$ANS_TLS_CERT" ] || ask TLS_KEY "Private key of the certificate" ""
+MISSING[${#MISSING[@]}]="Bez jména serveru nelze vydat certifikát: Hub zůstává jen místní. Spusťte instalaci znovu."	MISSING[${#MISSING[@]}]="A certificate cannot be issued without a server name: the Hub stays local only. Run the installation again."
+ask ISSUER "Vydavatel identity: local (hesla v Hubu) nebo adresa OIDC issueru" "$(current HUB_OIDC_ISSUER local)"	ask ISSUER "Identity issuer: local (passwords in the Hub) or the address of an OIDC issuer" "$(current HUB_OIDC_ISSUER local)"
+ask OIDC_NAME "Název tlačítka přihlášení" "$(current HUB_OIDC_NAME "Externí účet")"	ask OIDC_NAME "Label of the sign-in button" "$(current HUB_OIDC_NAME "External account")"
+MISSING[${#MISSING[@]}]="OIDC není nastaveno (chybí client ID), přihlašuje se místním heslem."	MISSING[${#MISSING[@]}]="OIDC is not set up (client ID missing), sign-in uses a local password."
+ask OWNER_NAME "Přihlašovací jméno prvního vlastníka (malá písmena bez diakritiky)" ""	ask OWNER_NAME "Sign-in name of the first owner (lowercase letters without accents)" ""
+ask OWNER_DISPLAY "Zobrazované jméno" "$ANS_OWNER_NAME"	ask OWNER_DISPLAY "Display name" "$ANS_OWNER_NAME"
+local stored ha_prompt="Adresa Home Assistantu (Enter = zatím bez HA)"	local stored ha_prompt="Home Assistant address (Enter = no HA for now)"
+[ -z "$stored" ] || ha_prompt="Adresa Home Assistantu (Enter = uložená v Hubu, zkontrolujte ji)"	[ -z "$stored" ] || ha_prompt="Home Assistant address (Enter = the one saved in the Hub, check it)"
+ask HA_TOKEN "Token Home Assistantu" "" secret	ask HA_TOKEN "Home Assistant token" "" secret
+die "nastavení Home Assistantu nelze uložit"	die "the Home Assistant settings cannot be saved"
+MISSING[${#MISSING[@]}]="Vyberte povolené entity v prohlížeči: $settings_url"	MISSING[${#MISSING[@]}]="Choose the allowed entities in the browser: $settings_url"
+MISSING[${#MISSING[@]}]="Chybí token Home Assistantu, HA není připojen: $settings_url"	MISSING[${#MISSING[@]}]="The Home Assistant token is missing, HA is not connected: $settings_url"
+MISSING[${#MISSING[@]}]="Home Assistant není připojen (volitelné): $settings_url"	MISSING[${#MISSING[@]}]="Home Assistant is not connected (optional): $settings_url"
+ask REMOTE "Chcete později zapnout vzdálený přístup přes Cloudflare Tunnel? (ano/ne)" ne	ask REMOTE "Do you want to turn on remote access through Cloudflare Tunnel later? (yes/no)" no
+[ "$ANS_REMOTE" != ano ] || MISSING[${#MISSING[@]}]="Vzdálený přístup zapnete v prohlížeči podle postupu na stránce: $settings_url"	[ "$ANS_REMOTE" != ano ] || MISSING[${#MISSING[@]}]="Turn on remote access in the browser, following the steps on the page: $settings_url"
+ask UPDATE_AGENT "Zapnout aktualizace z prohlížeče? (ano/ne)" "$agent"	ask UPDATE_AGENT "Turn on updates from the browser? (yes/no)" "$agent"
+CA_RENEWAL="Novou CA vytvoříte podle docs/operations.md, oddíl Certificate renewal."	CA_RENEWAL="To create a new CA follow docs/operations.md, section Certificate renewal."
+expired) state="TLS certifikát už vypršel" ;;	expired) state="The TLS certificate has already expired" ;;
+expiring) state="TLS certifikát vyprší do 30 dnů" ;;	expiring) state="The TLS certificate expires within 30 days" ;;
+warn "platnost TLS certifikátu nelze zjistit (./hub doctor)"	warn "the validity of the TLS certificate cannot be determined (./hub doctor)"
+warn "$state. Instalátor ho sám nemění: spusťte instalaci znovu a zadejte cestu k novému certifikátu a klíči (nebo \"ca\" pro místní CA)."	warn "$state. The installer does not change it on its own: run the installation again and enter the path to the new certificate and key (or \"ca\" for a local CA)."
+warn "$state a místní CA také končí, takže nový certifikát pod ní by nepomohl. $CA_RENEWAL"	warn "$state and the local CA is ending too, so a new certificate under it would not help. $CA_RENEWAL"
+info "$state, vydávám nový pod stejnou místní CA."	info "$state, issuing a new one under the same local CA."
+[ -f "$ANS_TLS_CERT" ] && [ -f "${ANS_TLS_KEY:-}" ] || die "certifikát nebo klíč nenalezen"	[ -f "$ANS_TLS_CERT" ] && [ -f "${ANS_TLS_KEY:-}" ] || die "certificate or key not found"
+expired) die "místní CA už vypršela, nový certifikát pod ní nevydám; adresa i dosavadní certifikát zůstaly beze změny. $CA_RENEWAL" ;;	expired) die "the local CA has already expired, no new certificate is issued under it; the address and the existing certificate were not changed. $CA_RENEWAL" ;;
+expiring) warn "místní CA vyprší do 30 dnů a certifikát s ní. $CA_RENEWAL" ;;	expiring) warn "the local CA expires within 30 days, and the certificate with it. $CA_RENEWAL" ;;
+ops_run -v "$ENV_DIR/ca:/ca" -- tls --out /ca --hosts "$TLS_HOST" >/dev/null || die "vytvoření certifikátu selhalo"	ops_run -v "$ENV_DIR/ca:/ca" -- tls --out /ca --hosts "$TLS_HOST" >/dev/null || die "creating the certificate failed"
+info "Klientům přidejte mezi důvěryhodné certifikát $ENV_DIR/ca/ca.crt."	info "Add the certificate $ENV_DIR/ca/ca.crt to the trusted ones on the clients."
+die "certifikát nelze uložit (plný disk, práva?); adresa i dosavadní certifikát zůstaly beze změny"	die "the certificate cannot be saved (disk full, permissions?); the address and the existing certificate were not changed"
+die "certifikát a soukromý klíč k sobě nepatří nebo je nelze načíst; adresa i dosavadní certifikát zůstaly beze změny"	die "the certificate and private key do not belong together or cannot be read; the address and the existing certificate were not changed"
+expired) warn "zadaný TLS certifikát už vypršel" ;;	expired) warn "the TLS certificate you entered has already expired" ;;
+expiring) warn "zadaný TLS certifikát vyprší do 30 dnů" ;;	expiring) warn "the TLS certificate you entered expires within 30 days" ;;
+adopt_files_key || die "klíč pro soubory nelze zapsat"	adopt_files_key || die "the files key cannot be written"
+die "soubor $key už existuje, nepřepíšu ho; zvolte jinou cestu pro obnovovací klíč"	die "the file $key already exists and will not be overwritten; choose another path for the recovery key"
+die "vytvoření obnovovacího klíče selhalo"	die "creating the recovery key failed"
+case "$recipient" in age1*) ;; *) die "vytvoření obnovovacího klíče selhalo" ;; esac	case "$recipient" in age1*) ;; *) die "creating the recovery key failed" ;; esac
+printf '\n!!! DŮLEŽITÉ: obnovovací klíč záloh je v souboru\n!!!   %s\n!!! Zkopírujte ho MIMO tento počítač (správce hesel, vytištěná kopie) a zde smažte.\n!!! Bez něj žádnou zálohu nelze obnovit.\n\n' "$key"	printf '\n!!! IMPORTANT: the recovery key of the backups is in the file\n!!!   %s\n!!! Copy it OFF this computer (password manager, printed copy) and delete it here.\n!!! Without it no backup can be restored.\n\n' "$key"
+taken="$(sql "SELECT name FROM nodes WHERE $family")" || die "uzly nelze zjistit"	taken="$(sql "SELECT name FROM nodes WHERE $family")" || die "the nodes cannot be determined"
+warn "token uzlu $old tu není; uzel odvolávám a zakládám náhradní"	warn "the token of node $old is not here; revoking the node and creating a replacement"
+hubd_run api admin node revoke --name "$old" >/dev/null || die "odvolání uzlu $old selhalo"	hubd_run api admin node revoke --name "$old" >/dev/null || die "revoking node $old failed"
+die "vytvoření uzlu $name selhalo"	die "creating node $name failed"
+[ -n "$token" ] || die "uzel $name nevrátil token"	[ -n "$token" ] || die "node $name did not return a token"
+info "Účet $1 už má přihlášení, nový odkaz nevytvářím."	info "The account $1 can already sign in, no new link is created."
+--port) OPT_PORT="${2:?--port potřebuje číslo}" && shift ;;	--port) OPT_PORT="${2:?--port needs a number}" && shift ;;
+--answers) ANSWERS="${2:?--answers potřebuje soubor}" && shift ;;	--answers) ANSWERS="${2:?--answers needs a file}" && shift ;;
+--lang) OPT_LANG="${2:?--lang potřebuje en nebo cs}" && shift ;;	--lang) OPT_LANG="${2:?--lang needs en or cs}" && shift ;;
+*) die "neznámá volba: $1" ;;	*) die "unknown option: $1" ;;
+[ -n "$kind" ] || die "zvolte --demo nebo --prod"	[ -n "$kind" ] || die "choose --demo or --prod"
+case "$OPT_LANG" in "" | en | cs) ;; *) die "jazyk může být en nebo cs, ne $OPT_LANG" ;; esac	case "$OPT_LANG" in "" | en | cs) ;; *) die "the language can be en or cs, not $OPT_LANG" ;; esac
+[ -z "$ANSWERS" ] || [ -f "$ANSWERS" ] || die "soubor s odpověďmi nenalezen: $ANSWERS"	[ -z "$ANSWERS" ] || [ -f "$ANSWERS" ] || die "answers file not found: $ANSWERS"
+[ "$have" = "$kind" ] || die "prostředí $ENV_NAME už existuje jako $have"	[ "$have" = "$kind" ] || die "the environment $ENV_NAME already exists as $have"
+(umask 077 && mkdir -p "$ENV_DIR") || die "nelze vytvořit $ENV_DIR"	(umask 077 && mkdir -p "$ENV_DIR") || die "cannot create $ENV_DIR"
+ensure_settings_dir || die "nelze vytvořit $ENV_DIR/settings"	ensure_settings_dir || die "cannot create $ENV_DIR/settings"
+migrate_settings || die "nastavení nelze přesunout do $ENV_DIR/settings; po odstranění příčiny příkaz opakujte"	migrate_settings || die "the settings cannot be moved to $ENV_DIR/settings; remove the cause and repeat the command"
+die "seznam entit nelze uložit"	die "the list of entities cannot be saved"
+die "token simulátoru nelze uložit"	die "the simulator token cannot be saved"
+setting_there "$HA_JSON" || write_ha http://ha-sim:8123 "$(setting_value "$HA_TOKEN")" || die "nastavení simulátoru nelze uložit"	setting_there "$HA_JSON" || write_ha http://ha-sim:8123 "$(setting_value "$HA_TOKEN")" || die "the simulator settings cannot be saved"
+die "port $HUB_PORT je obsazený; zvolte jiný pomocí --port"	die "port $HUB_PORT is in use; choose another one with --port"
+ask RECOVERY_KEY "Kam uložit obnovovací klíč záloh" "$ENV_DIR/recovery-key.txt"	ask RECOVERY_KEY "Where to save the recovery key of the backups" "$ENV_DIR/recovery-key.txt"
+info "Spouštím databázi a migrace..."	info "Starting the database and migrations..."
+dc_up --wait --quiet-pull postgres || die "databáze se nespustila (./hub logs postgres)"	dc_up --wait --quiet-pull postgres || die "the database did not start (./hub logs postgres)"
+dc run --rm -T migrate </dev/null >/dev/null || die "migrace selhala"	dc run --rm -T migrate </dev/null >/dev/null || die "the migration failed"
+hubd_run api admin demo-seed >/dev/null || die "příprava demo účtů selhala"	hubd_run api admin demo-seed >/dev/null || die "preparing the demo accounts failed"
+[ "$NODES_CHANGED" = 0 ] || dc_all rm --stop --force worker applier >/dev/null 2>&1 || die "restart workerů selhal"	[ "$NODES_CHANGED" = 0 ] || dc_all rm --stop --force worker applier >/dev/null 2>&1 || die "restarting the workers failed"
+info "Spouštím služby..."	info "Starting the services..."
+die "služby se nespustily včas (./hub logs, ./hub doctor)"	die "the services did not start in time (./hub logs, ./hub doctor)"
+printf '\nHub %s běží (prostředí %s): %s\n' "$version" "$ENV_NAME" "$HUB_BASE_URL"	printf '\nThe %s Hub is running (environment %s): %s\n' "$version" "$ENV_NAME" "$HUB_BASE_URL"
+info "Demo: smyšlená domácnost, simulovaný Home Assistant a worker. Přihlaste se jednorázovými odkazy:"	info "Demo: a made-up household, a simulated Home Assistant and worker. Sign in with the one-time links:"
+info "Další účty (matysek, mikrofon): ./hub invite --env $ENV_NAME JMÉNO"	info "Other accounts (matysek, mikrofon): ./hub invite --env $ENV_NAME NAME"
+--profile adult --owner --home-role home_admin || die "vytvoření vlastníka selhalo"	--profile adult --owner --home-role home_admin || die "creating the owner failed"
+MISSING[${#MISSING[@]}]="Chybí první vlastník: ./hub admin --env $ENV_NAME principal create --name ... --owner --home-role home_admin, poté ./hub invite."	MISSING[${#MISSING[@]}]="The first owner is missing: ./hub admin --env $ENV_NAME principal create --name ... --owner --home-role home_admin, then ./hub invite."
+info "Zbývá dokončit:"	info "Still to be done:"
+info "Kontrola: ./hub doctor --env $ENV_NAME    Nápověda: docs/operations.md"	info "Check: ./hub doctor --env $ENV_NAME    Help: docs/operations.md"
+ua_enabled || info "Aktualizace ze stránky Nastavení zapnete jednou: ./hub update-agent enable --env $ENV_NAME"	ua_enabled || info "To allow updates from the Settings page, run once: ./hub update-agent enable --env $ENV_NAME"
+[ "$kind" != prod ] || info "Vše další nastavíte v prohlížeči: $HUB_BASE_URL/settings"	[ "$kind" != prod ] || info "Set up everything else in the browser: $HUB_BASE_URL/settings"
+warn "nelze potvrdit zápis souboru $1 na disk"	warn "cannot confirm that the file $1 was written to disk"
+[ -e "$file" ] || die "do $HUB_HOME nelze zapisovat"	[ -e "$file" ] || die "cannot write to $HUB_HOME"
+[ "$tries" -le 5 ] || die "zámek $file nelze převzít; nic se nezměnilo. Když žádný jiný příkaz ./hub neběží, smažte $file a $file.takeover"	[ "$tries" -le 5 ] || die "the lock $file cannot be taken over; nothing was changed. If no other ./hub command is running, delete $file and $file.takeover"
+die "probíhá jiná operace ./hub (PID $pid) nad prostředím $ENV_NAME; počkejte na její dokončení. Nic se nezměnilo."	die "another ./hub operation (PID $pid) is running on the environment $ENV_NAME; wait until it finishes. Nothing was changed."
+die "předchozí operace ještě není uklizená (databázi hub_prev se nepodařilo odstranit); po odstranění příčiny spusťte ./hub start --env $ENV_NAME a příkaz opakujte. Nic se nezměnilo."	die "the previous operation has not been cleaned up yet (the database hub_prev could not be removed); after removing the cause run ./hub start --env $ENV_NAME and repeat the command. Nothing was changed."
+4) warn "settings/$n není obyčejný soubor, do záznamu se nepřebírá" ;;	4) warn "settings/$n is not a regular file, it is not taken into the record" ;;
+local broken="záznam operace nelze bezpečně zapsat na disk (plný disk?); nic se nezměnilo"	local broken="the operation record cannot be written to disk safely (disk full?); nothing was changed"
+die "číslo verze nelze přečíst; nic se nezměnilo"	die "the version number cannot be read; nothing was changed"
+(umask 077 && mkdir "$ENV_DIR/journal") 2>/dev/null || die "probíhá jiná operace ($ENV_DIR/journal)"	(umask 077 && mkdir "$ENV_DIR/journal") 2>/dev/null || die "another operation is running ($ENV_DIR/journal)"
+die "potvrzení operace nelze bezpečně zapsat na disk, vracím původní stav"	die "the confirmation of the operation cannot be written to disk safely, going back to the original state"
+journal_load || die "operace je potvrzená, ale její záznam nelze přečíst; po odstranění příčiny ji dokončí ./hub start --env $ENV_NAME"	journal_load || die "the operation is confirmed, but its record cannot be read; after removing the cause ./hub start --env $ENV_NAME will finish it"
+die "záznam operace nelze uklidit; po odstranění příčiny spusťte ./hub start --env $ENV_NAME"	die "the operation record cannot be cleaned up; after removing the cause run ./hub start --env $ENV_NAME"
+fi || die "nelze zapsat odkaz na zálohu před aktualizací; po uvolnění disku spusťte ./hub start"	fi || die "the link to the backup from before the update cannot be written; free some disk space and run ./hub start"
+put_pointers "$J_new_current" "$J_new_previous" || die "nelze zapsat číslo verze; po uvolnění disku spusťte ./hub start"	put_pointers "$J_new_current" "$J_new_previous" || die "the version number cannot be written; free some disk space and run ./hub start"
+{ warn "původní databázi hub_prev se nepodařilo přejmenovat" && left=1; }	{ warn "the original database hub_prev could not be renamed" && left=1; }
+warn "starou databázi hub_prev se nepodařilo smazat"	warn "the old database hub_prev could not be deleted"
+die "záznam o datech aplikací nelze uložit; po uvolnění disku spusťte ./hub start"	die "the record about app data cannot be saved; free some disk space and run ./hub start"
+die "značku obnovy po napadení nelze smazat; po odstranění příčiny spusťte ./hub start"	die "the mark of the restore after a compromise cannot be deleted; after removing the cause run ./hub start"
+warn "dokud existuje rodinná databáze hub_prev, Hub sám neposílá připomínky ani nesynchronizuje kalendáře; po odstranění příčiny spusťte ./hub start --env $ENV_NAME, úklid se zopakuje"	warn "while the family database hub_prev exists, the Hub does not send reminders or synchronise calendars on its own; after removing the cause run ./hub start --env $ENV_NAME, the cleanup will be repeated"
+local r rc retry="vraťte stav po odstranění příčiny příkazem ./hub start --env $ENV_NAME; postup: docs/recovery.md"	local r rc retry="after removing the cause go back to the original state with ./hub start --env $ENV_NAME; steps: docs/recovery.md"
+sync_state "$ENV_DIR/journal/old" "$ENV_DIR" || die "soubory se nepodařilo vrátit; $retry"	sync_state "$ENV_DIR/journal/old" "$ENV_DIR" || die "the files could not be put back; $retry"
+put_pointers "$J_old_current" "$J_old_previous" || die "číslo verze se nepodařilo vrátit; $retry"	put_pointers "$J_old_current" "$J_old_previous" || die "the version number could not be put back; $retry"
+dc_up --wait "$(realm_postgres "$r")" || die "databázi nelze spustit; $retry"	dc_up --wait "$(realm_postgres "$r")" || die "the database cannot be started; $retry"
+0) unswap_database "$r" || die "databázi se nepodařilo vrátit; $retry" ;;	0) unswap_database "$r" || die "the database could not be put back; $retry" ;;
+*) die "stav databáze nelze zjistit; $retry" ;;	*) die "the state of the database cannot be determined; $retry" ;;
+warn "rozbalenou kopii dat aplikací se nepodařilo smazat"	warn "the unpacked copy of app data could not be deleted"
+{ warn "nepotřebnou kopii databáze hub_prev se nepodařilo smazat" && left=1; }	{ warn "the unneeded copy of the database hub_prev could not be deleted" && left=1; }
+journal_load || die "záznam nedokončené operace v $ENV_DIR/journal nelze přečíst (chyba disku nebo práv), nic neměním ani nemažu. Po odstranění příčiny spusťte ./hub start --env $ENV_NAME"	journal_load || die "the record of an unfinished operation in $ENV_DIR/journal cannot be read (disk or permission error), nothing is changed or deleted. After removing the cause run ./hub start --env $ENV_NAME"
+! pid_running "$J_pid" || die "probíhá jiná operace ./hub (PID $J_pid); počkejte na její dokončení"	! pid_running "$J_pid" || die "another ./hub operation is running (PID $J_pid); wait until it finishes"
+journal_check || die "záznam nedokončené operace v $ENV_DIR/journal je neúplný nebo poškozený, nic neměním. Složku nemažte; postup: docs/operations.md, oddíl Interrupted or failed restore, update and rollback"	journal_check || die "the record of an unfinished operation in $ENV_DIR/journal is incomplete or damaged, nothing is changed. Do not delete the directory; steps: docs/operations.md, section Interrupted or failed restore, update and rollback"
+warn "dokončuji potvrzenou operaci ($J_op)"	warn "finishing the confirmed operation ($J_op)"
+warn "vracím stav před nedokončenou operací ($J_op)"	warn "going back to the state before the unfinished operation ($J_op)"
+dc_up --wait --wait-timeout 180 || warn "služby se nepodařilo spustit: ./hub start --env $ENV_NAME"	dc_up --wait --wait-timeout 180 || warn "the services could not be started: ./hub start --env $ENV_NAME"
+warn "místní aplikace se nepodařilo zastavit (docker ps --filter label=cz.familyhub.env=$ENV_NAME)"	warn "local apps could not be stopped (docker ps --filter label=cz.familyhub.env=$ENV_NAME)"
+apps_reconcile || warn "místní aplikace se nepodařilo srovnat s nastavením (./hub logs, ./hub doctor)"	apps_reconcile || warn "local apps could not be matched with the settings (./hub logs, ./hub doctor)"
+warn "data místních aplikací čekají na dokončení obnovy (./hub start --env $ENV_NAME)"	warn "the data of local apps are waiting for the restore to finish (./hub start --env $ENV_NAME)"
+docker start "$x" >/dev/null || warn "aplikaci se po záloze nepodařilo spustit, spustí ji pomocník"	docker start "$x" >/dev/null || warn "the app could not be started after the backup, the helper will start it"
+info "Data místních aplikací: $ENV_DIR/backups/$out"	info "Data of local apps: $ENV_DIR/backups/$out"
+warn "záloha dat místních aplikací je NEÚPLNÁ, chybí:$APPS_MISSING (docs/mcp-servers.md)"	warn "the backup of the data of local apps is INCOMPLETE, missing:$APPS_MISSING (docs/mcp-servers.md)"
+info "Data ostatních aplikací: $ENV_DIR/backups/$out"	info "Data of the other apps: $ENV_DIR/backups/$out"
+warn "data místních aplikací se nepodařilo zazálohovat, další pokus za několik hodin"	warn "the data of local apps could not be backed up, next attempt in a few hours"
+confirm_typed "bez zálohy aplikací $ENV_NAME" "Data místních aplikací se před obnovou NEPODAŘILO celá zazálohovat. Když budete pokračovat, obnova je přepíše a o současný stav můžete nenávratně přijít."	confirm_typed "without app backup $ENV_NAME" "The data of local apps COULD NOT be fully backed up before the restore. If you continue, the restore overwrites them and the current state may be lost for good."
+warn "vedle zálohy není $sibling: data místních aplikací se neobnoví a zůstanou současná"	warn "there is no $sibling next to the backup: the data of local apps are not restored and stay as they are now"
+info "Aplikace $slug byla po záloze odstraněna: její data se neobnovují a zůstávají v záloze $(dirname "$2")/apps-${2##*/}."	info "The app $slug was removed after the backup: its data are not restored and stay in the backup $(dirname "$2")/apps-${2##*/}."
+warn "obnova dat místních aplikací není dokončená, aplikace zůstávají stát. Dokončí ji ./hub start --env $ENV_NAME; stav před obnovou je v $ENV_DIR/backups/apps-pre-restore-*"	warn "the restore of the data of local apps is not finished, the apps stay stopped. ./hub start --env $ENV_NAME will finish it; the state before the restore is in $ENV_DIR/backups/apps-pre-restore-*"
+printf ' (všech, nelze je vyjmenovat)'	printf ' (all, they cannot be listed)'
+info "MCP servery a místní aplikace: oprávnění, schválení nástrojů a všechna přihlášení k cizím službám jsou zrušená, servery i celá část jsou vypnuté. Ještě:"	info "MCP servers and local apps: permissions, tool approvals and all sign-ins to other services are cancelled, the servers and the whole part are off. Next:"
+info "  - u služeb, kam byl Hub přihlášený, zrušte jeho přístup a vydejte nové tokeny a klíče (Hub je sám neodvolal);"	info "  - at the services the Hub was signed in to, revoke its access and issue new tokens and keys (the Hub did not revoke them itself);"
+info "  - zkontrolujte místní aplikace a adresy serverů, teprve pak v Nastavení část MCP zapněte;"	info "  - check the local apps and server addresses, and only then turn on the MCP part in Settings;"
+info "  - znovu zadejte tajné údaje aplikací, povolte jim internet a domácí síť jen podle potřeby, znovu připojte účty a schvalte nástroje."	info "  - enter the secrets of the apps again, allow them the internet and the home network only as needed, connect the accounts again and approve the tools."
+info "  - data aplikací$1 nepocházejí ze zálohy: než takovou aplikaci znovu uložíte, rozhodněte, zda jim věříte. Pokud ne, odeberte ji i s daty a přidejte znovu."	info "  - the data of the apps$1 do not come from the backup: before you save such an app again, decide whether you trust them. If not, remove the app with its data and add it again."
+mcp_release || die "nainstalované vydání MCP servery nezná; nejdřív ho aktualizujte"	mcp_release || die "the installed release does not know MCP servers; update it first"
+dc_up --wait --wait-timeout 180 gateway egress || die "brána MCP se nespustila (./hub logs gateway egress)"	dc_up --wait --wait-timeout 180 gateway egress || die "the MCP gateway did not start (./hub logs gateway egress)"
+apps_stop_all || die "místní aplikace se nepodařilo zastavit, nic se nevypnulo"	apps_stop_all || die "local apps could not be stopped, nothing was turned off"
+remove_services gateway egress || die "vypnutí selhalo"	remove_services gateway egress || die "turning off failed"
+mcp_record on || die "volbu částí nelze zapsat"	mcp_record on || die "the choice of parts cannot be written"
+mcp_record off || die "volbu částí nelze zapsat, nic se nevypnulo"	mcp_record off || die "the choice of parts cannot be written, nothing was turned off"
+*) die "volbu částí nelze přečíst" ;;	*) die "the choice of parts cannot be read" ;;
+[ -n "${1:-}" ] || die "použití: ./hub apps allow-local OBRAZ"	[ -n "${1:-}" ] || die "usage: ./hub apps allow-local IMAGE"
+id="$(docker image inspect -f '{{.Id}}' "$1" 2>/dev/null </dev/null)" || die "obraz $1 na tomto počítači není"	id="$(docker image inspect -f '{{.Id}}' "$1" 2>/dev/null </dev/null)" || die "the image $1 is not on this computer"
+apps_dirs || die "nelze zapsat do $(apps_dir)"	apps_dirs || die "cannot write to $(apps_dir)"
+die "povolení nelze zapsat"	die "the permission cannot be written"
+info "Povoleno. Aplikaci přidejte s odkazem $id (tu, která kvůli tomu selhala, v Nastavení uložte znovu)."	info "Allowed. Add the app with the reference $id (if one failed because of this, save it in Settings again)."
+"" | -* | *[!a-z0-9.:-]*) die "použití: ./hub apps allow-registry HOST (například registry.example.com)" ;;	"" | -* | *[!a-z0-9.:-]*) die "usage: ./hub apps allow-registry HOST (for example registry.example.com)" ;;
+info "Povoleno. Hub z registru $1 smí stahovat obrazy aplikací; aplikaci, která kvůli tomu selhala, v Nastavení uložte znovu."	info "Allowed. The Hub may download app images from the registry $1; if an app failed because of this, save it in Settings again."
+*) die "použití: ./hub apps on|off|sync|allow-local OBRAZ|allow-registry HOST" ;;	*) die "usage: ./hub apps on|off|sync|allow-local IMAGE|allow-registry HOST" ;;
+info "MCP servery: vypnuté"	info "MCP servers: off"
+info "MCP servery: zapnuté"	info "MCP servers: on"
+! apps_restoring || warning "obnova dat místních aplikací není dokončená, aplikace stojí; dokončí ji ./hub start --env $ENV_NAME"	! apps_restoring || warning "the restore of the data of local apps is not finished, the apps are stopped; ./hub start --env $ENV_NAME will finish it"
+service_health gateway "brána MCP" || true	service_health gateway "MCP gateway" || true
+service_health egress "výstup místních aplikací" || true	service_health egress "output of local apps" || true
+running) ok "místní aplikace $slug" ;;	running) ok "local app $slug" ;;
+*) warning "místní aplikace $slug stojí (stav a důvod: stránka MCP servery)" ;;	*) warning "the local app $slug is stopped (state and reason: page MCP servers)" ;;
+[ -z "$slug" ] || warning "poslední záloha NEOBSAHUJE data aplikace $slug ($why)"	[ -z "$slug" ] || warning "the last backup DOES NOT CONTAIN the data of the app $slug ($why)"
+ua_enabled || warning "pomocník je vypnutý: místní aplikace se neinstalují a jejich limit disku nikdo nehlídá"	ua_enabled || warning "the helper is off: local apps are not installed and nobody watches their disk limit"
+[ -n "$(dc ps -q --status running postgres 2>/dev/null)" ] || die "Hub neběží; spusťte ./hub start --env $ENV_NAME"	[ -n "$(dc ps -q --status running postgres 2>/dev/null)" ] || die "the Hub is not running; run ./hub start --env $ENV_NAME"
+"$1" "SELECT translate(name, E'\n\r', '  ') || '  ' || translate(kind, E'\n\r', '  ') || '  ' || CASE WHEN revoked_at IS NOT NULL THEN 'odvolaný'	"$1" "SELECT translate(name, E'\n\r', '  ') || '  ' || translate(kind, E'\n\r', '  ') || '  ' || CASE WHEN revoked_at IS NOT NULL THEN 'revoked'
+WHEN problem <> '' THEN 'nedostává úkoly: ' || translate(problem, E'\n\r', '  ')	WHEN problem <> '' THEN 'does not get tasks: ' || translate(problem, E'\n\r', '  ')
+WHEN last_seen_at > now() - interval '90 seconds' THEN 'dostupný' ELSE 'nedostupný' END	WHEN last_seen_at > now() - interval '90 seconds' THEN 'available' ELSE 'unavailable' END
+info "Firemní uzly:"	info "Company nodes:"
+info "  nelze zjistit (firemní databáze neodpovídá)"	info "  cannot be determined (the company database does not respond)"
+printf '%s\n' "$rows" | grep -q '^work-worker  ' || info "  work-worker  work  není registrovaný"	printf '%s\n' "$rows" | grep -q '^work-worker  ' || info "  work-worker  work  is not registered"
+info "Prostředí: $ENV_NAME ($mode), verze $(cat "$ENV_DIR/current")"	info "Environment: $ENV_NAME ($mode), version $(cat "$ENV_DIR/current")"
+info "Adresa: $HUB_BASE_URL"	info "Address: $HUB_BASE_URL"
+info "Volitelné části: ${parts:-žádné}"	info "Optional parts: ${parts:-none}"
+info "Home Assistant: ${url:-nepřipojen}"	info "Home Assistant: ${url:-not connected}"
+info "Vzdálený přístup: ${url:-adresa nemá platný tvar (./hub doctor)}"	info "Remote access: ${url:-the address is not in a valid form (./hub doctor)}"
+off) info "Vzdálený přístup: vypnutý" ;;	off) info "Remote access: off" ;;
+*) info "Vzdálený přístup: NELZE ZJISTIT, může být zapnutý (./hub doctor)" ;;	*) info "Remote access: CANNOT BE DETERMINED, it may be on (./hub doctor)" ;;
+info "Uzly:"	info "Nodes:"
+info "$3: každých $((every / 3600)) h, uchovává se posledních $kept (běžící plánovač)"	info "$3: every $((every / 3600)) h, the last $kept are kept (scheduler running)"
+info "$3: plánovač neběží"	info "$3: the scheduler is not running"
+[ -z "$b_bad" ] || info "  POZOR: záznam o poslední záloze je poškozený (backups/last-backup-$2, last-success-$2)"	[ -z "$b_bad" ] || info "  CAUTION: the record of the last backup is damaged (backups/last-backup-$2, last-success-$2)"
+info "  poslední úspěšná: $file, před $((($(date +%s) - at) / 3600)) h"	info "  last successful: $file, $((($(date +%s) - at) / 3600)) h ago"
+[ -s "$ENV_DIR/backups/$file" ] || info "  POZOR: soubor této zálohy CHYBÍ nebo je prázdný"	[ -s "$ENV_DIR/backups/$file" ] || info "  CAUTION: the file of this backup is MISSING or empty"
+info "  zatím žádná úspěšná záloha"	info "  no successful backup yet"
+[ ! -f "$ENV_DIR/backups/last-failure-$2" ] || info "  POZOR: poslední pokus selhal (./hub logs $1)"	[ ! -f "$ENV_DIR/backups/last-failure-$2" ] || info "  CAUTION: the last attempt failed (./hub logs $1)"
+info "Zálohy v $ENV_DIR/backups:"	info "Backups in $ENV_DIR/backups:"
+backup_part scheduler hub "Rodinná část"	backup_part scheduler hub "Family part"
+! profile_on work || backup_part work-scheduler work "Firemní část"	! profile_on work || backup_part work-scheduler work "Company part"
+dc_up_all || die "služby se nespustily (./hub doctor, ./hub logs)"	dc_up_all || die "the services did not start (./hub doctor, ./hub logs)"
+info "Hub běží: $HUB_BASE_URL"	info "The Hub is running: $HUB_BASE_URL"
+apps_stop_all || die "zastavení selhalo"	apps_stop_all || die "stopping failed"
+dc_all stop >/dev/null 2>&1 || die "zastavení selhalo"	dc_all stop >/dev/null 2>&1 || die "stopping failed"
+info "Zastaveno. Data zůstávají zachovaná; spuštění: ./hub start --env $ENV_NAME"	info "Stopped. The data are kept; to start: ./hub start --env $ENV_NAME"
+--task) task="${2:?--task potřebuje ID}" && shift ;;	--task) task="${2:?--task needs an ID}" && shift ;;
+--tail) tail="${2:?--tail potřebuje číslo}" && shift ;;	--tail) tail="${2:?--tail needs a number}" && shift ;;
+printf '%s' "$task" | grep -Eq '^[A-Za-z0-9-]+$' || die "neplatné ID úkolu"	printf '%s' "$task" | grep -Eq '^[A-Za-z0-9-]+$' || die "invalid task ID"
+redact | { grep -F -- "$task" || info "Žádný záznam k úkolu $task."; }	redact | { grep -F -- "$task" || info "No record of task $task."; }
+[ -t 0 ] || die "použití: ./hub invite ÚČET"	[ -t 0 ] || die "usage: ./hub invite ACCOUNT"
+info "Založení nového uživatele"	info "Creating a new user"
+printf 'Přihlašovací jméno (malá písmena): ' >&2	printf 'Sign-in name (lowercase letters): ' >&2
+printf 'Zobrazované jméno: ' >&2	printf 'Display name: ' >&2
+printf 'Profil (adult/child/voice) [adult]: ' >&2	printf 'Profile (adult/child/voice) [adult]: ' >&2
+printf 'Jména rodičů oddělená čárkou: ' >&2	printf 'Names of the parents separated by commas: ' >&2
+[ $# -eq 0 ] || die "použití: ./hub uninstall [--purge]"	[ $# -eq 0 ] || die "usage: ./hub uninstall [--purge]"
+apps_down || die "odstranění místních aplikací selhalo"	apps_down || die "removing local apps failed"
+dc_all down --remove-orphans >/dev/null 2>&1 || die "odstranění služeb selhalo"	dc_all down --remove-orphans >/dev/null 2>&1 || die "removing the services failed"
+info "Služby a sítě odstraněny. Data (volumes) a $ENV_DIR zůstaly; obnovení: ./hub start --env $ENV_NAME"	info "The services and networks were removed. The data (volumes) and $ENV_DIR stay; to bring it back: ./hub start --env $ENV_NAME"
+info "Úplné smazání: ./hub uninstall --env $ENV_NAME --purge"	info "To delete everything: ./hub uninstall --env $ENV_NAME --purge"
+confirm_typed "smazat $ENV_NAME" "NEVRATNĚ se smaže databáze, všechny volumes a adresář $ENV_DIR včetně záloh a souboru s obnovovacím klíčem, pokud tam leží."	confirm_typed "delete $ENV_NAME" "The database, all volumes and the directory $ENV_DIR, including the backups and the recovery key file if it is there, will be deleted FOR GOOD."
+apps_uninstall || die "odstranění místních aplikací selhalo"	apps_uninstall || die "removing local apps failed"
+dc_all down --volumes --remove-orphans >/dev/null 2>&1 || die "odstranění selhalo"	dc_all down --volumes --remove-orphans >/dev/null 2>&1 || die "removing failed"
+die "zbývající svazky nelze zjistit; příkaz zopakujte"	die "the remaining volumes cannot be determined; repeat the command"
+docker volume rm "$volume" >/dev/null || die "svazek $volume se nepodařilo odstranit; příkaz zopakujte"	docker volume rm "$volume" >/dev/null || die "the volume $volume could not be removed; repeat the command"
+docker volume rm "$(owner_volume)" >/dev/null || die "svazek $(owner_volume) se nepodařilo odstranit; příkaz zopakujte"	docker volume rm "$(owner_volume)" >/dev/null || die "the volume $(owner_volume) could not be removed; repeat the command"
+info "Prostředí $ENV_NAME bylo smazáno."	info "The environment $ENV_NAME was deleted."
+*) die "použití: ./hub backup-schedule [--hours N] [--keep N]" ;;	*) die "usage: ./hub backup-schedule [--hours N] [--keep N]" ;;
+[ -z "$v" ] || printf '%s' "$v" | grep -Eq '^[1-9][0-9]{0,3}$' || die "zadejte kladné celé číslo"	[ -z "$v" ] || printf '%s' "$v" | grep -Eq '^[1-9][0-9]{0,3}$' || die "enter a positive whole number"
+dc_up scheduler || die "restart plánovače selhal"	dc_up scheduler || die "restarting the scheduler failed"
+! profile_on work || dc_up work-scheduler || die "restart firemního plánovače selhal"	! profile_on work || dc_up work-scheduler || die "restarting the company scheduler failed"
+info "Plánovače jsou služby v Compose; po restartu počítače se spustí spolu s Dockerem."	info "The schedulers are Compose services; after a restart of the computer they start together with Docker."
+case "$#:${1:-}" in 1:en | 1:cs) ;; *) die "použití: ./hub language en|cs" ;; esac	case "$#:${1:-}" in 1:en | 1:cs) ;; *) die "usage: ./hub language en|cs" ;; esac
+grep -q 'HUB_LANG:' "$REL_DIR/compose/compose.yaml" || die "nainstalované vydání volbu jazyka nezná; nejdřív ho aktualizujte"	grep -q 'HUB_LANG:' "$REL_DIR/compose/compose.yaml" || die "the installed release does not know the choice of language; update it first"
+env_set HUB_LANG "$1" || die "nastavení jazyka nelze uložit"	env_set HUB_LANG "$1" || die "the language setting cannot be saved"
+info "Jazyk je uložený ($1), Hub ho použije po spuštění."	info "The language is saved ($1), the Hub will use it once started."
+info "Jazyk je nastavený ($1)."	info "The language is set ($1)."
+command -v curl >/dev/null 2>&1 || die "chybí curl"	command -v curl >/dev/null 2>&1 || die "curl is missing"
+local_curl /readyz --fail >/dev/null || die "místní Hub není připravený; nejdřív ./hub doctor"	local_curl /readyz --fail >/dev/null || die "the local Hub is not ready; run ./hub doctor first"
+read_hidden "Token tunelu z Cloudflare (vstup se nezobrazuje): " TUNNEL_TOKEN	read_hidden "Tunnel token from Cloudflare (the input is not shown): " TUNNEL_TOKEN
+die "to nevypadá jako token tunelu (vložte jen samotný token, ne celý příkaz)"	die "this does not look like a tunnel token (paste only the token itself, not the whole command)"
+warn "tunel se nepřipojil (./hub logs cloudflared). Zkontrolujte token a odchozí port 7844."	warn "the tunnel did not connect (./hub logs cloudflared). Check the token and the outgoing port 7844."
+answers "$out" 200 "\"$url/mcp\"" "\"$url\"" || { warn "OAuth metadata zdroje neukazují na $url"; return 1; }	answers "$out" 200 "\"$url/mcp\"" "\"$url\"" || { warn "the OAuth metadata of the resource do not point to $url"; return 1; }
+answers "$out" 200 "\"issuer\":\"$url\"" || { warn "OAuth metadata serveru neukazují na $url"; return 1; }	answers "$out" 200 "\"issuer\":\"$url\"" || { warn "the OAuth metadata of the server do not point to $url"; return 1; }
+{ warn "/mcp bez přihlášení neodpovídá 401 s výzvou"; return 1; }	{ warn "/mcp without sign-in does not answer 401 with a challenge"; return 1; }
+answers "$out" 404 || { warn "vnitřní cesta ${path#* } není na veřejném listeneru vypnutá"; return 1; }	answers "$out" 404 || { warn "the internal path ${path#* } is not turned off on the public listener"; return 1; }
+fi || warn "nastavení tunelu nelze vrátit; vypněte ho: ./hub tunnel disable"	fi || warn "the tunnel settings cannot be put back; turn it off: ./hub tunnel disable"
+fi || warn "token tunelu nelze vrátit; vypněte tunel: ./hub tunnel disable"	fi || warn "the tunnel token cannot be put back; turn the tunnel off: ./hub tunnel disable"
+dc_up --no-deps --force-recreate public cloudflared || warn "služby tunelu se nepodařilo obnovit (./hub logs cloudflared)"	dc_up --no-deps --force-recreate public cloudflared || warn "the tunnel services could not be renewed (./hub logs cloudflared)"
+new_layout || die "nainstalované vydání ukládá nastavení tunelu postaru; aktualizujte (./hub update z nového balíčku), nebo použijte ./hub z jeho balíčku"	new_layout || die "the installed release stores the tunnel settings the old way; update (./hub update from the new package), or use ./hub from its own package"
+[ "$(env_get HUB_DEMO)" != true ] || die "demo se do internetu nevystavuje; použijte produkční instalaci"	[ "$(env_get HUB_DEMO)" != true ] || die "the demo is not exposed to the internet; use a production installation"
+die "vlastník ještě nemá nastavené přihlášení; nejdřív použijte pozvánku (./hub invite)"	die "the owner cannot sign in yet; use an invitation first (./hub invite)"
+printf 'Veřejná adresa Hubu, např. https://ai.example.cz%s [%s]: ' "${default:+ (Enter = uložená v Hubu, zkontrolujte ji)}" "$default" >&2	printf 'Public address of the Hub, e.g. https://ai.example.com%s [%s]: ' "${default:+ (Enter = the one saved in the Hub, check it)}" "$default" >&2
+die "adresa musí být https://jméno.doména bez cesty a portu"	die "the address has to be https://name.domain without a path or port"
+info "V Cloudflare musí trasa $host směřovat na http://hub:8081 (docs/cloudflare.md)."	info "In Cloudflare the route $host has to point to http://hub:8081 (docs/cloudflare.md)."
+confirm_typed "zapnout" "Po zapnutí bude přihlašovací stránka a MCP na $url dostupné z celého internetu."	confirm_typed "turn on" "Once this is on, the sign-in page and MCP at $url will be available from the whole internet."
+dc stop cloudflared >/dev/null 2>&1 || die "zastavení tunelu selhalo"	dc stop cloudflared >/dev/null 2>&1 || die "stopping the tunnel failed"
+write_tunnel "$url" true || die "nastavení tunelu nelze uložit"	write_tunnel "$url" true || die "the tunnel settings cannot be saved"
+dc_up --wait --wait-timeout 90 --no-deps public || die "veřejný listener se nespustil (./hub logs public); nastavení vráceno"	dc_up --wait --wait-timeout 90 --no-deps public || die "the public listener did not start (./hub logs public); the settings were put back"
+{ public_follows "$url" && check_public "$url"; } || die "veřejný listener neprošel kontrolou, tunel se nezapnul; nastavení vráceno"	{ public_follows "$url" && check_public "$url"; } || die "the public listener did not pass the check, the tunnel was not turned on; the settings were put back"
+write_setting "$TUNNEL_TOKEN_FILE" "$TUNNEL_TOKEN" || die "token nelze uložit"	write_setting "$TUNNEL_TOKEN_FILE" "$TUNNEL_TOKEN" || die "the token cannot be saved"
+tunnel_up || die "vzdálený přístup není funkční; nastavení vráceno"	tunnel_up || die "remote access does not work; the settings were put back"
+info "Tunel připojen. Ověřte zvenčí: ./hub doctor --env $ENV_NAME   MCP: $url/mcp"	info "The tunnel is connected. Check from outside: ./hub doctor --env $ENV_NAME   MCP: $url/mcp"
+tunnel_on || die "tunel není zapnutý"	tunnel_on || die "the tunnel is not on"
+tunnel_up || die "nový token nefunguje, vracím původní"	tunnel_up || die "the new token does not work, going back to the original one"
+info "Nový token je použit. Staré spojení odpojte v Cloudflare (Refresh token > odpojit repliky), viz docs/cloudflare.md."	info "The new token is in use. Disconnect the old connection in Cloudflare (Refresh token > disconnect replicas), see docs/cloudflare.md."
+write_tunnel "$(public_url)" false || die "vypnutí selhalo"	write_tunnel "$(public_url)" false || die "turning off failed"
+setting_rm "$TUNNEL_TOKEN_FILE" || die "token nelze smazat"	setting_rm "$TUNNEL_TOKEN_FILE" || die "the token cannot be deleted"
+dc restart cloudflared public >/dev/null 2>&1 || warn "služby tunelu se nepodařilo restartovat; nastavení si přečtou samy do několika sekund (./hub status)"	dc restart cloudflared public >/dev/null 2>&1 || warn "the tunnel services could not be restarted; they will read the settings themselves within a few seconds (./hub status)"
+info "Vzdálený přístup vypnut a token smazán. Místní přístup běží dál."	info "Remote access is off and the token is deleted. Local access keeps running."
+info "Tunel zrušte i v Cloudflare, pokud ho už nebudete používat."	info "Remove the tunnel in Cloudflare too if you will not use it any more."
+info "Vzdálený přístup je vypnutý."	info "Remote access is off."
+info "Veřejná adresa: ${shown:-nemá platný tvar (./hub doctor)}"	info "Public address: ${shown:-not in a valid form (./hub doctor)}"
+! new_layout || info "Spojení: $(tunnel_state)"	! new_layout || info "Connection: $(tunnel_state)"
+*) die "použití: ./hub tunnel enable|disable|rotate-token|status" ;;	*) die "usage: ./hub tunnel enable|disable|rotate-token|status" ;;
+die "firemní část čeká na obnovu po napadení: ./hub restore --env $ENV_NAME --compromised ZÁLOHA --work (postup: docs/recovery.md)"	die "the company part is waiting for a restore after a compromise: ./hub restore --env $ENV_NAME --compromised BACKUP --work (steps: docs/recovery.md)"
+dc_up --wait --wait-timeout 180 || die "firemní část se nespustila (./hub logs work-api)"	dc_up --wait --wait-timeout 180 || die "the company part did not start (./hub logs work-api)"
+write_company true || warn "stránka Části Hubu se o změně nedozví"	write_company true || warn "the page Parts of the Hub will not learn about the change"
+info "Firemní část běží na http://127.0.0.1:$HUB_WORK_PORT (vlastní databáze, účty a klíče)."	info "The company part is running at http://127.0.0.1:$HUB_WORK_PORT (its own database, accounts and keys)."
+info "Založte v ní účet: ./hub work admin --env $ENV_NAME principal create --name NÁZEV --profile adult --owner"	info "Create an account in it: ./hub work admin --env $ENV_NAME principal create --name NAME --profile adult --owner"
+info "  ./hub work admin --env $ENV_NAME grant --principal NÁZEV --space work --role work_reader"	info "  ./hub work admin --env $ENV_NAME grant --principal NAME --space work --role work_reader"
+info "  ./hub work admin --env $ENV_NAME invite --principal NÁZEV"	info "  ./hub work admin --env $ENV_NAME invite --principal NAME"
+remove_services work-worker work-scheduler work-api work-adapter work-migrate work-token work-postgres || die "vypnutí selhalo"	remove_services work-worker work-scheduler work-api work-adapter work-migrate work-token work-postgres || die "turning off failed"
+docker volume rm --force "$(project)_work-node" >/dev/null 2>&1 || warn "svazek $(project)_work-node se nepodařilo odstranit"	docker volume rm --force "$(project)_work-node" >/dev/null 2>&1 || warn "the volume $(project)_work-node could not be removed"
+write_company false || warn "stránka Části Hubu se o změně nedozví"	write_company false || warn "the page Parts of the Hub will not learn about the change"
+info "Firemní část vypnuta; její data zůstala zachovaná."	info "The company part is off; its data were kept."
+profile_on work || die "firemní část není zapnutá"	profile_on work || die "the company part is not turned on"
+*) die "použití: ./hub work enable|disable|admin ..." ;;	*) die "usage: ./hub work enable|disable|admin ..." ;;
+[ -f "$script" ] || die "$script v tomto vydání není"	[ -f "$script" ] || die "$script is not in this release"
+PANEL_PROBLEM="Na tomto počítači nebyla nalezena adresa v domácí síti."	PANEL_PROBLEM="No address on the home network was found on this computer."
+remove_services panel-gate || warn "bránu panelu se nepodařilo odstranit (./hub doctor)"	remove_services panel-gate || warn "the panel gate could not be removed (./hub doctor)"
+panel_fail "Port $port už na tomto počítači používá jiný program."	panel_fail "Port $port is already used by another program on this computer."
+env_set HUB_PANEL_BIND "$PANEL_BIND" || { panel_fail "Nastavení brány nelze zapsat."; return 1; }	env_set HUB_PANEL_BIND "$PANEL_BIND" || { panel_fail "The gate settings cannot be written."; return 1; }
+*"port is already allocated"* | *"address already in use"*) panel_fail "Port $port už na tomto počítači používá jiný program." ;;	*"port is already allocated"* | *"address already in use"*) panel_fail "Port $port is already used by another program on this computer." ;;
+*"cannot assign requested address"*) panel_fail "Adresu $PANEL_BIND Docker nemůže obsadit." ;;	*"cannot assign requested address"*) panel_fail "Docker cannot use the address $PANEL_BIND." ;;
+*) panel_fail "Brána panelu se nespustila (./hub logs panel-gate)." ;;	*) panel_fail "The panel gate did not start (./hub logs panel-gate)." ;;
+1) [ -z "$(panel_container --all)" ] || panel_stop || warn "bránu panelu se nepodařilo vypnout (./hub panel off)" ;;	1) [ -z "$(panel_container --all)" ] || panel_stop || warn "the panel gate could not be turned off (./hub panel off)" ;;
+*) warn "volbu přístupu z domácí sítě nelze přečíst; brána panelu zůstává, jak je" ;;	*) warn "the choice of access from the home network cannot be read; the panel gate stays as it is" ;;
+panel_release || die "nainstalované vydání bránu panelu nezná"	panel_release || die "the installed release does not know the panel gate"
+1) panel_stop || die "vypnutí selhalo" ;;	1) panel_stop || die "turning off failed" ;;
+*) die "volbu nelze přečíst" ;;	*) die "the choice cannot be read" ;;
+[ $# -le 1 ] || die "použití: ./hub panel on|off|status"	[ $# -le 1 ] || die "usage: ./hub panel on|off|status"
+panel_release || die "nainstalované vydání bránu panelu nezná; nejdřív ho aktualizujte"	panel_release || die "the installed release does not know the panel gate; update it first"
+new_layout || die "nainstalované vydání bránu panelu nezná"	new_layout || die "the installed release does not know the panel gate"
+info "Z domácí sítě bude na portu $(panel_port) dostupné jen to, co používá integrace pro Home Assistant, a jen s tokenem účtu panelu."	info "Only what the Home Assistant integration uses will be available from the home network on port $(panel_port), and only with the token of a dashboard account."
+panel_record on || die "volbu nelze zapsat, nic se nezapnulo"	panel_record on || die "the choice cannot be written, nothing was turned on"
+panel_start || die "brána panelu neběží; Hub běží dál. Po odstranění příčiny příkaz opakujte, nebo ./hub panel off"	panel_start || die "the panel gate is not running; the Hub keeps running. After removing the cause repeat the command, or run ./hub panel off"
+info "Brána panelu běží: https://$PANEL_ADDRESS:$(panel_port). Otisk certifikátu ukazuje stránka Nastavení, Nástěnka."	info "The panel gate is running: https://$PANEL_ADDRESS:$(panel_port). The certificate fingerprint is on the page Settings, Dashboard in Home Assistant."
+if panel_release; then panel_record off || die "volbu nelze zapsat, nic se nevypnulo"; fi	if panel_release; then panel_record off || die "the choice cannot be written, nothing was turned off"; fi
+panel_stop || die "vypnutí selhalo"	panel_stop || die "turning off failed"
+info "Přístup z domácí sítě je vypnutý."	info "Access from the home network is off."
+*) die "použití: ./hub panel on|off|status" ;;	*) die "usage: ./hub panel on|off|status" ;;
+info "Přístup z domácí sítě: zakázaný; jestli brána ještě běží, NELZE ZJISTIT (./hub doctor)"	info "Access from the home network: not allowed; whether the gate is still running CANNOT BE DETERMINED (./hub doctor)"
+info "Přístup z domácí sítě: zakázaný, ale brána ještě existuje; odstraní ji ./hub panel off --env $ENV_NAME"	info "Access from the home network: not allowed, but the gate still exists; ./hub panel off --env $ENV_NAME removes it"
+info "Přístup z domácí sítě: vypnutý"	info "Access from the home network: off"
+info "Přístup z domácí sítě: zapnutý, jestli brána běží, NELZE ZJISTIT (./hub doctor)"	info "Access from the home network: on, whether the gate is running CANNOT BE DETERMINED (./hub doctor)"
+info "Přístup z domácí sítě: zapnutý, ale brána NEBĚŽÍ. $(panel_problem)"	info "Access from the home network: on, but the gate is NOT RUNNING. $(panel_problem)"
+info "Přístup z domácí sítě: zapnutý, https://$PANEL_ADDRESS:$(panel_port)"	info "Access from the home network: on, https://$PANEL_ADDRESS:$(panel_port)"
+info "Přístup z domácí sítě: zapnutý, brána běží. $PANEL_PROBLEM"	info "Access from the home network: on, the gate is running. $PANEL_PROBLEM"
+*) info "Přístup z domácí sítě: NELZE ZJISTIT (./hub doctor)" ;;	*) info "Access from the home network: CANNOT BE DETERMINED (./hub doctor)" ;;
+1) [ -z "$(panel_container --all)" ] || warning "přístup z domácí sítě je vypnutý, ale brána panelu existuje; odstraní ji ./hub panel off --env $ENV_NAME" ;;	1) [ -z "$(panel_container --all)" ] || warning "access from the home network is off, but the panel gate exists; ./hub panel off --env $ENV_NAME removes it" ;;
+service_health panel-gate "brána panelu (domácí síť)" || true	service_health panel-gate "panel gate (home network)" || true
+warning "brána panelu (domácí síť) je zapnutá, ale neběží. $(panel_problem)"	warning "the panel gate (home network) is on, but not running. $(panel_problem)"
+*) warning "volbu přístupu z domácí sítě nelze přečíst" ;;	*) warning "the choice of access from the home network cannot be read" ;;
+valid_version "$1" || die "zadejte verzi (např. 1.2.0) nebo cestu k balíčku .tar.gz"	valid_version "$1" || die "enter a version (e.g. 1.2.0) or the path to a .tar.gz package"
+die "balíček $f nenalezen; stáhněte ho do $HUB_HOME/downloads nebo zadejte cestu"	die "the package $f was not found; download it to $HUB_HOME/downloads or enter the path"
+tar -xzf "$1" -C "$2" || die "balíček nelze rozbalit"	tar -xzf "$1" -C "$2" || die "the package cannot be unpacked"
+[ -n "$root" ] && [ -f "$root/SHA256SUMS" ] && [ -f "$root/VERSION" ] || die "soubor není vydání Family AI Hub"	[ -n "$root" ] && [ -f "$root/SHA256SUMS" ] && [ -f "$root/VERSION" ] || die "the file is not a release of Family AI Hub"
+[ -z "$(find "$root" -type l)" ] || die "balíček obsahuje symbolické odkazy, odmítám ho"	[ -z "$(find "$root" -type l)" ] || die "the package contains symbolic links, refusing it"
+sha_check "$root" || die "kontrolní součty balíčku nesouhlasí; stáhněte ho znovu"	sha_check "$root" || die "the checksums of the package do not match; download it again"
+[ "$listed" = "$present" ] || die "balíček obsahuje soubory mimo SHA256SUMS, odmítám ho"	[ "$listed" = "$present" ] || die "the package contains files that are not in SHA256SUMS, refusing it"
+[ "$rc" -le 1 ] || die "seznam klíčů vydání $file nelze přečíst; nic se nezměnilo"	[ "$rc" -le 1 ] || die "the list of release keys $file cannot be read; nothing was changed"
+rm -rf "$dir" || die "nelze smazat $dir; nic se nezměnilo"	rm -rf "$dir" || die "cannot delete $dir; nothing was changed"
+(umask 077 && mkdir -p "$dir") || die "nelze vytvořit $dir; nic se nezměnilo"	(umask 077 && mkdir -p "$dir") || die "cannot create $dir; nothing was changed"
+die "vedle balíčku chybí $from/$name, podpis nelze ověřit a nic se nezměnilo. Uložte k balíčku všechny tři soubory vydání; vlastní nepodepsané sestavení nainstalujete jen s volbou --unsigned"	die "$from/$name is missing next to the package, the signature cannot be verified and nothing was changed. Save all three files of the release together; your own unsigned build can only be installed with the option --unsigned"
+cp "$from/$name" "$dir/$name" || die "soubor $from/$name nelze zkopírovat; nic se nezměnilo"	cp "$from/$name" "$dir/$name" || die "the file $from/$name cannot be copied; nothing was changed"
+cp "$bundle" "$dir/family-ai-hub-$version.tar.gz" || die "balíček nelze zkopírovat do $dir (místo na disku?); nic se nezměnilo"	cp "$bundle" "$dir/family-ai-hub-$version.tar.gz" || die "the package cannot be copied to $dir (disk space?); nothing was changed"
+die "$ua_reason Nic se nezměnilo."	die "$ua_reason Nothing was changed."
+warn "volba --unsigned: podpis balíčku se NEOVĚŘUJE. Pokračujte jen u vlastního sestavení."	warn "the option --unsigned: the signature of the package is NOT VERIFIED. Continue only with your own build."
+die "balíček se musí jmenovat family-ai-hub-VERZE.tar.gz jako ve vydání, jinak nelze ověřit jeho podpis; nic se nezměnilo"	die "the package has to be named family-ai-hub-VERSION.tar.gz as in the release, otherwise its signature cannot be verified; nothing was changed"
+warn "nainstalované vydání nemá klíč pro ověření podpisu, původ balíčku nelze ověřit. Porovnejte SHA-256 s hodnotou, kterou jste k balíčku dostali."	warn "the installed release has no key for verifying the signature, the origin of the package cannot be verified. Compare the SHA-256 with the value you received with the package."
+sum="$(sha_sum "$bundle" 2>/dev/null)" || sum="nelze spočítat"	sum="$(sha_sum "$bundle" 2>/dev/null)" || sum="cannot be computed"
+info "SHA-256 balíčku: ${sum%% *}"	info "SHA-256 of the package: ${sum%% *}"
+warn "firemní rozhraní se nespustilo (./hub logs work-api); rodinná část tím dotčena není"	warn "the company interface did not start (./hub logs work-api); the family part is not affected"
+warn "port firemního rozhraní 127.0.0.1:${HUB_WORK_PORT:-8472} nelze obsadit; rodinná část tím dotčena není"	warn "the port of the company interface 127.0.0.1:${HUB_WORK_PORT:-8472} cannot be used; the family part is not affected"
+[ $# -eq 1 ] || die "použití: ./hub update [--unsigned] VERZE|SOUBOR.tar.gz"	[ $# -eq 1 ] || die "usage: ./hub update [--unsigned] VERSION|FILE.tar.gz"
+valid_version "$new" || die "neplatné číslo verze v balíčku"	valid_version "$new" || die "invalid version number in the package"
+die "balíček obsahuje verzi $new, ale podepsaná je $CHECKED_VERSION; nic se nezměnilo"	die "the package contains version $new, but $CHECKED_VERSION is signed; nothing was changed"
+[ "$new" != "$old" ] || die "verze $new už je nainstalovaná"	[ "$new" != "$old" ] || die "version $new is already installed"
+previous="$(previous_version)" || die "číslo předchozí verze nelze přečíst; nic se nezměnilo"	previous="$(previous_version)" || die "the number of the previous version cannot be read; nothing was changed"
+die "verze $new je uložená jako předchozí vydání pro návrat a balíček obsahuje jiné (nebo neurčené) sestavení téhož čísla; nic se nezměnilo. K uložené verzi se vraťte přes ./hub rollback, nebo použijte balíček s vyšším číslem verze"	die "version $new is stored as the previous release for a rollback and the package contains another (or an unspecified) build of the same number; nothing was changed. Go back to the stored version with ./hub rollback, or use a package with a higher version number"
+[ -f "$root/images/familyhub-$arch.tar.gz" ] || die "balíček nemá image pro architekturu $arch"	[ -f "$root/images/familyhub-$arch.tar.gz" ] || die "the package has no image for the architecture $arch"
+docker load -i "$root/images/familyhub-$arch.tar.gz" >/dev/null || die "načtení image selhalo"	docker load -i "$root/images/familyhub-$arch.tar.gz" >/dev/null || die "loading the image failed"
+image_matches "$image" "$build" || die "balíček neobsahuje image $image svého sestavení"	image_matches "$image" "$build" || die "the package does not contain the image $image of its build"
+info "Ukládám image verze $old pro případný návrat..."	info "Saving the image of version $old for a possible rollback..."
+save_image "$old" || die "image verze $old nelze uložit (místo na disku?), aktualizace se neprovede"	save_image "$old" || die "the image of version $old cannot be saved (disk space?), the update is not carried out"
+jput realms "$realms" || die "záznam aktualizace nelze bezpečně zapsat na disk; nic se nezměnilo"	jput realms "$realms" || die "the update record cannot be written to disk safely; nothing was changed"
+info "Zálohuji stav před aktualizací ($old -> $new)..."	info "Backing up the state before the update ($old -> $new)..."
+file="$(run_backup preupdate ops)" || die "záloha selhala, aktualizace se neprovede"	file="$(run_backup preupdate ops)" || die "the backup failed, the update is not carried out"
+work_file="$(run_backup work-preupdate work-scheduler)" || die "záloha firemní části selhala, aktualizace se neprovede"	work_file="$(run_backup work-preupdate work-scheduler)" || die "the backup of the company part failed, the update is not carried out"
+die "záznam aktualizace nelze bezpečně zapsat na disk; aktualizace se neprovede"	die "the update record cannot be written to disk safely; the update is not carried out"
+copy_databases $realms || die "kopii databáze nelze vytvořit (místo na disku?), aktualizace se neprovede"	copy_databases $realms || die "the copy of the database cannot be created (disk space?), the update is not carried out"
+info "Zkouším verzi $new bez zveřejnění (migrace a kontrola zdraví)..."	info "Trying version $new without publishing it (migration and health check)..."
+{ adopt_files_key && ensure_secret files_key "$(random_base64 32)"; } || die "klíč pro soubory nelze zapsat na disk; aktualizace se neprovede"	{ adopt_files_key && ensure_secret files_key "$(random_base64 32)"; } || die "the files key cannot be written to disk; the update is not carried out"
+journal_phase switch || die "záznam aktualizace nelze bezpečně zapsat na disk; aktualizace se neprovede"	journal_phase switch || die "the update record cannot be written to disk safely; the update is not carried out"
+switch_layout "$ENV_DIR/releases/$old" || die "nastavení nelze převést pro verzi $new, vracím verzi $old"	switch_layout "$ENV_DIR/releases/$old" || die "the settings cannot be converted for version $new, going back to version $old"
+verify_release || die "aktualizace selhala, vracím verzi $old a stav před aktualizací (záloha $file)"	verify_release || die "the update failed, going back to version $old and the state before the update (backup $file)"
+prune_update_backups || warn "staré zálohy před aktualizací se nepodařilo uklidit"	prune_update_backups || warn "old backups from before updates could not be cleaned up"
+ua_install_tool "$ROOT" || warn "pomocníka pro aktualizace nelze obnovit (./hub update-agent enable)"	ua_install_tool "$ROOT" || warn "the update helper cannot be renewed (./hub update-agent enable)"
+info "Aktualizováno na $new. Záloha před aktualizací: $file"	info "Updated to $new. Backup from before the update: $file"
+info "Návrat: ./hub rollback --env $ENV_NAME    Kontrola: ./hub doctor --env $ENV_NAME"	info "To go back: ./hub rollback --env $ENV_NAME    Check: ./hub doctor --env $ENV_NAME"
+[ $# -eq 0 ] || die "použití: ./hub rollback [--confirm-restore]"	[ $# -eq 0 ] || die "usage: ./hub rollback [--confirm-restore]"
+[ -f "$ENV_DIR/previous" ] || die "není žádné předchozí vydání"	[ -f "$ENV_DIR/previous" ] || die "there is no previous release"
+[ -d "$ENV_DIR/releases/$old" ] || die "soubory vydání $old chybí"	[ -d "$ENV_DIR/releases/$old" ] || die "the files of release $old are missing"
+die "nelze zjistit, zda databáze verzi $old dovoluje (databáze neodpovídá); nic se nezměnilo. Zkontrolujte ./hub status a ./hub logs postgres a příkaz opakujte"	die "cannot determine whether the database allows version $old (the database does not respond); nothing was changed. Check ./hub status and ./hub logs postgres and repeat the command"
+save_image "$new" || die "image verze $new nelze uložit (místo na disku?), návrat se neprovede"	save_image "$new" || die "the image of version $new cannot be saved (disk space?), the rollback is not carried out"
+journal_phase switch || die "záznam návratu nelze bezpečně zapsat na disk; nic se nezměnilo"	journal_phase switch || die "the rollback record cannot be written to disk safely; nothing was changed"
+switch_layout "$ENV_DIR/releases/$new" || die "nastavení nelze převést pro verzi $old, zůstává $new"	switch_layout "$ENV_DIR/releases/$new" || die "the settings cannot be converted for version $old, $new stays"
+verify_release || die "verze $old se nespustila, zůstává $new (./hub logs)"	verify_release || die "version $old did not start, $new stays (./hub logs)"
+info "Běží verze $old. Databáze zůstala beze změny, žádná data se neztratila."	info "Version $old is running. The database was not changed, no data were lost."
+[ -f "$backup" ] || die "schéma databáze je pro $old příliš nové a záloha před aktualizací chybí"	[ -f "$backup" ] || die "the database schema is too new for $old and the backup from before the update is missing"
+[ -f "$work_backup" ] || die "chybí záloha firemní části z doby před aktualizací; bez ní se k $old nelze vrátit (firemní část lze vypnout: ./hub work disable)"	[ -f "$work_backup" ] || die "the backup of the company part from before the update is missing; without it you cannot go back to $old (the company part can be turned off: ./hub work disable)"
+die "migrace verze $new nejsou zpětně kompatibilní. Návrat obnoví zálohu $backup ${work_backup:+a $work_backup }a VŠE zapsané po aktualizaci (poznámky, úkoly, souhlasy, připojení) se ztratí. Pokračujte: ./hub rollback --env $ENV_NAME --confirm-restore"	die "the migrations of version $new are not backward compatible. The rollback restores the backup $backup ${work_backup:+and $work_backup }and EVERYTHING written after the update (notes, tasks, consents, connections) will be lost. To continue: ./hub rollback --env $ENV_NAME --confirm-restore"
+[ -f "$key" ] || die "obnovovací klíč nenalezen na $key; vraťte ho tam dočasně"	[ -f "$key" ] || die "the recovery key was not found at $key; put it back there for now"
+confirm_typed "$ENV_NAME" "Obnoví se $backup ${work_backup:+a $work_backup}. Data novější než tato záloha se ztratí."	confirm_typed "$ENV_NAME" "$backup ${work_backup:+and $work_backup} will be restored. Data newer than this backup will be lost."
+jput realms "$realms" || die "záznam návratu nelze bezpečně zapsat na disk; nic se nezměnilo"	jput realms "$realms" || die "the rollback record cannot be written to disk safely; nothing was changed"
+switch_layout "$ENV_DIR/releases/$new" || die "nastavení nelze převést pro verzi $old, vracím stav před návratem"	switch_layout "$ENV_DIR/releases/$new" || die "the settings cannot be converted for version $old, going back to the state before the rollback"
+verify_release || die "verze $old se nespustila, vracím stav před návratem (./hub logs)"	verify_release || die "version $old did not start, going back to the state before the rollback (./hub logs)"
+info "Běží verze $old s daty ze zálohy před aktualizací."	info "Version $old is running with the data from the backup made before the update."
+warn "současnou databázi nelze přečíst, proto se zrušila všechna oprávnění a schválení nástrojů MCP, přístup aplikací a serverů k internetu a do domácí sítě i přihlášené účty služeb: členové musí své účty připojit znovu, oprávnění a schválení udělte znovu"	warn "the current database cannot be read, so all permissions and approvals of MCP tools, the access of apps and servers to the internet and the home network, and the signed-in service accounts were cancelled: members have to connect their accounts again, grant the permissions and approvals again"
+warn "současnou databázi nelze přečíst, odvolání provedená po záloze se NEPŘENESLA. Po obnově zkontrolujte: zveřejnění pro panel a hlas, telefony a externí kalendáře jsou vypnuté (nastavte je znovu), dále ./hub admin connection list (odvolejte nepotřebná připojení), zakázané účty (principal list), role v prostorech, uzly (node list) a změňte hesla, která mohla uniknout."	warn "the current database cannot be read, what was revoked after the backup was NOT CARRIED OVER. After the restore check: publishing for the panel and voice, phones and external calendars are off (set them up again), then ./hub admin connection list (revoke connections you do not need), disabled accounts (principal list), roles in spaces, nodes (node list), and change passwords that may have leaked."
+local void="všechna přihlášení, tokeny, připojené aplikace, pozvánky a tokeny uzlů"	local void="all sessions, tokens, connected applications, invitations and node tokens"
+info "Firemní část obnovena jen ze zálohy. Zrušená jsou v ní $void a vyměněné její tajné klíče."	info "The company part was restored from the backup only. Cancelled in it: $void; its secret keys were replaced."
+info "Rodinná část se neměnila; vzdálený přístup rodinné části $(remote_state)."	info "The family part was not changed; remote access of the family part $(remote_state)."
+info "Teď ještě:"	info "Next:"
+info "  1. Změňte hesla firemních účtů a zkontrolujte účty, role a navázané identity: co bylo odvoláno až po záloze, se vrátilo."	info "  1. Change the passwords of the company accounts and check the accounts, roles and linked identities: what was revoked only after the backup is back."
+info "  2. Vlastní firemní uzly zaregistrujte znovu (./hub work admin --env $ENV_NAME node create); vestavěný dostane nový token sám."	info "  2. Register your own company nodes again (./hub work admin --env $ENV_NAME node create); the built-in one gets a new token by itself."
+info "  3. Pokud byla napadená i rodinná část, obnovte ji zvlášť stejným způsobem."	info "  3. If the family part was compromised too, restore it separately in the same way."
+info "Obnoveno jen ze zálohy. Zrušená jsou $void, vyměněné tajné klíče, které Hub vytváří sám, a vzdálený přístup je vypnutý. Teď ještě:"	info "Restored from the backup only. Cancelled: $void; the secret keys that the Hub creates itself were replaced and remote access is off. Next:"
+info "  1. Změňte hesla všech účtů (mohla uniknout) a zkontrolujte účty, role a navázané identity: co bylo odvoláno až po záloze, se vrátilo."	info "  1. Change the passwords of all accounts (they may have leaked) and check the accounts, roles and linked identities: what was revoked only after the backup is back."
+info "  2. V Home Assistantu zrušte dosavadní token, vytvořte nový a uložte ho na stránce Nastavení."	info "  2. In Home Assistant revoke the existing token, create a new one and save it on the Settings page."
+info "  3. V Cloudflare obnovte token tunelu (Refresh token) a vzdálený přístup zapněte znovu až potom."	info "  3. In Cloudflare renew the tunnel token (Refresh token) and only then turn on remote access again."
+info "     U poskytovatele identity vytvořte nový client secret a uložte ho do $ENV_DIR/secrets/oidc_client_secret; potom ./hub stop a ./hub start."	info "     At the identity provider create a new client secret and save it to $ENV_DIR/secrets/oidc_client_secret; then ./hub stop and ./hub start."
+info "  4. Aplikace (Claude apod.) připojte znovu a vlastní uzly zaregistrujte (./hub admin node create)."	info "  4. Connect the applications (Claude and others) again and register your own nodes (./hub admin node create)."
+on) echo "je zapnutý" ;;	on) echo "is on" ;;
+off) echo "je vypnutý" ;;	off) echo "is off" ;;
+*) echo "nelze zjistit (./hub doctor)" ;;	*) echo "cannot be determined (./hub doctor)" ;;
+die() { echo "nastavení: $1" >&2; exit 4; }	die() { echo "settings: $1" >&2; exit 4; }
+case "$name" in shared/* | tunnel/* | ha/* | host/*) ;; *) die "neznámé jméno $name" ;; esac	case "$name" in shared/* | tunnel/* | ha/* | host/*) ;; *) die "unknown name $name" ;; esac
+case "${name#*/}" in "" | */* | .*) die "neznámé jméno $name" ;; esac	case "${name#*/}" in "" | */* | .*) die "unknown name $name" ;; esac
+[ ! -L "$d" ] && [ -d "$d" ] || die "${name%/*} není složka"	[ ! -L "$d" ] && [ -d "$d" ] || die "${name%/*} is not a directory"
+plain "$f" || die "$name není obyčejný soubor (odkaz, roura nebo přes 1 MiB)"	plain "$f" || die "$name is not a regular file (a link, a pipe or over 1 MiB)"
+limit head -c 1048576 "$f" || die "$name nelze přečíst"	limit head -c 1048576 "$f" || die "$name cannot be read"
+plain "$t" || die "$name je příliš velký"	plain "$t" || die "$name is too large"
+*) die "neznámý příkaz" ;;	*) die "unknown command" ;;
+warn "$d je odkaz, ne složka; nic se do ní nezapíše"	warn "$d is a link, not a directory; nothing will be written to it"
+warn "uložená adresa Home Assistantu není platná, nepřevádí se"	warn "the saved Home Assistant address is not valid, it is not converted"
+warn "uložená veřejná adresa není platná, nepřevádí se"	warn "the saved public address is not valid, it is not converted"
+valid_env_name "$name" || die "neplatný prefix testovacího prostředí"	valid_env_name "$name" || die "invalid prefix of the test environment"
+warn "uklidit ručně: docker compose -p familyhub-$1 down -v; docker volume rm $(owner_volume)"	warn "clean up by hand: docker compose -p familyhub-$1 down -v; docker volume rm $(owner_volume)"
+kill -0 "$LOGS_EVENTS_PID" 2>/dev/null || echo "sledování kontejnerů skončilo předčasně" >"$LOGS_RAW/broken"	kill -0 "$LOGS_EVENTS_PID" 2>/dev/null || echo "watching the containers ended too early" >"$LOGS_RAW/broken"
+[ ! -s "$LOGS_RAW/events.err" ] || echo "sledování kontejnerů hlásilo chybu: $(head -n 1 "$LOGS_RAW/events.err")"	[ ! -s "$LOGS_RAW/events.err" ] || echo "watching the containers reported an error: $(head -n 1 "$LOGS_RAW/events.err")"
+[ "$(cat "$f.rc" 2>/dev/null)" = 0 ] || echo "log ${f##*/} se nesebral celý"	[ "$(cat "$f.rc" 2>/dev/null)" = 0 ] || echo "the log ${f##*/} was not collected in full"
+[ "$n" -gt 0 ] || echo "nebyl sebrán žádný log"	[ "$n" -gt 0 ] || echo "no log was collected"
+echo "chybí log kontejneru $(docker inspect --format '{{.Name}}' "$id")"	echo "the log of the container $(docker inspect --format '{{.Name}}' "$id") is missing"
+[ "$found" = 1 ] || echo "chybí log služby $project/$service"	[ "$found" = 1 ] || echo "the log of the service $project/$service is missing"
+[ -f "$HUB_ROOT/$1" ] || { warn "v balíčku chybí $1"; return 1; }	[ -f "$HUB_ROOT/$1" ] || { warn "$1 is missing in the package"; return 1; }
+{ warn "$1 nesouhlasí se SHA256SUMS"; return 1; }	{ warn "$1 does not match SHA256SUMS"; return 1; }
+BUILD_TIME="ze zdrojů"	BUILD_TIME="from source"
+BUILD_REVISION="neznámá (není git)"	BUILD_REVISION="unknown (not git)"
+dc_all down --volumes --remove-orphans >/dev/null 2>&1 || warn "uklidit: docker compose -p $(project) down -v"	dc_all down --volumes --remove-orphans >/dev/null 2>&1 || warn "clean up: docker compose -p $(project) down -v"
+die "záloha neprošla ověřením (poškozená, klíč nepatří, nebo je z novější verze Hubu: pak nejdřív aktualizujte)"	die "the backup did not pass verification (damaged, wrong key, or from a newer version of the Hub: then update first)"
+apps_stage "$1" "$ENV_DIR/tmp" || die "záloha dat místních aplikací neprošla ověřením"	apps_stage "$1" "$ENV_DIR/tmp" || die "the backup of the data of local apps did not pass verification"
+info "Zkušební obnova do izolovaného projektu $(project)..."	info "Trial restore into the isolated project $(project)..."
+*) die "ze zálohy nelze poznat, zda patří rodinné, nebo firemní části" ;;	*) die "the backup does not tell whether it belongs to the family or the company part" ;;
+info "OK: záloha se obnovila, počty a kontrolní součty souhlasí a Hub nad ní naběhl. Provozní data zůstala beze změny."	info "OK: the backup was restored, the counts and checksums match and the Hub came up with it. The live data were not changed."
+dc_up --wait --quiet-pull postgres || die "zkušební databáze se nespustila"	dc_up --wait --quiet-pull postgres || die "the trial database did not start"
+restore_into_current "$ENV_DIR/tmp" "" || die "obnova neprošla; důvod je vypsán výše (poškozená záloha, cizí klíč, nesouhlasící data nebo nedostatek místa)"	restore_into_current "$ENV_DIR/tmp" "" || die "the restore did not pass; the reason is shown above (damaged backup, wrong key, data that do not match or not enough space)"
+die "klíče ze zálohy nelze zapsat"	die "the keys from the backup cannot be written"
+[ ! -s "$key" ] || put_file "$key" "$ENV_DIR/secrets/files_key" || die "klíče ze zálohy nelze zapsat"	[ ! -s "$key" ] || put_file "$key" "$ENV_DIR/secrets/files_key" || die "the keys from the backup cannot be written"
+dc run --rm -T migrate </dev/null >/dev/null || die "migrace obnovené databáze selhala"	dc run --rm -T migrate </dev/null >/dev/null || die "the migration of the restored database failed"
+die "záloha obsahuje šifrované soubory, které její klíč k souborům neotevře (chybí v ní, nepatří k nim, nebo je poškozená)"	die "the backup contains encrypted files that its files key does not open (it is missing there, does not belong to them, or is damaged)"
+die "Hub se nad obnovenými daty nespustil"	die "the Hub did not start with the restored data"
+local_curl /readyz --fail >/dev/null || die "obnovený Hub není připravený"	local_curl /readyz --fail >/dev/null || die "the restored Hub is not ready"
+sql "SELECT 'účty: ' || (SELECT count(*) FROM principals) || ', poznámky: ' || (SELECT count(*) FROM memories)	sql "SELECT 'accounts: ' || (SELECT count(*) FROM principals) || ', notes: ' || (SELECT count(*) FROM memories)
+|| ', přílohy: ' || ((SELECT count(*) FROM attachments) + $files) || ', úkoly pro AI: ' || (SELECT count(*) FROM tasks)	|| ', attachments: ' || ((SELECT count(*) FROM attachments) + $files) || ', AI tasks: ' || (SELECT count(*) FROM tasks)
+|| ', domácí úkoly: ' || $todos || ', ostatní záznamy: ' || $records"	|| ', household tasks: ' || $todos || ', other records: ' || $records"
+dc_up --wait --quiet-pull work-postgres || die "zkušební databáze se nespustila"	dc_up --wait --quiet-pull work-postgres || die "the trial database did not start"
+die "obnova neprošla; důvod je vypsán výše (poškozená záloha, cizí klíč, nesouhlasící data nebo nedostatek místa)"	die "the restore did not pass; the reason is shown above (damaged backup, wrong key, data that do not match or not enough space)"
+dc run --rm -T work-migrate </dev/null >/dev/null || die "migrace obnovené databáze selhala"	dc run --rm -T work-migrate </dev/null >/dev/null || die "the migration of the restored database failed"
+die "firemní Hub se nad obnovenými daty nespustil"	die "the company Hub did not start with the restored data"
+die "obnovenou databázi nelze číst"	die "the restored database cannot be read"
+warn "databáze a služby jsou v pořádku, ale v záloze není aktivní účet s rolí work_reader: přihlášení a účetní dotaz se NEOVĚŘILY"	warn "the database and services are fine, but the backup has no active account with the role work_reader: sign-in and the accounting query were NOT CHECKED"
+die "v obnovené firemní části nelze vytvořit přihlášení"	die "a sign-in cannot be created in the restored company part"
+die "obnovená firemní část neprošla kontrolou $path"	die "the restored company part did not pass the check $path"
+info "Firemní část: přihlášení účtu $name a účetní dotaz prošly."	info "Company part: the sign-in of the account $name and the accounting query passed."
+dc exec -T work-postgres psql -U hub -d hub -Atc "SELECT 'účty: ' || count(*) FROM principals" </dev/null	dc exec -T work-postgres psql -U hub -d hub -Atc "SELECT 'accounts: ' || count(*) FROM principals" </dev/null
+ua_result update "$want" failed "Aktualizace byla přerušena a Hub neběží. Na počítači s Hubem spusťte ./hub doctor."	ua_result update "$want" failed "The update was interrupted and the Hub is not running. Run ./hub doctor on the computer with the Hub."
+ua_result update "$want" failed "Aktualizace byla přerušena a Hub není plně v provozu (verze $(ua_installed)). Na počítači s Hubem spusťte ./hub start a ./hub doctor."	ua_result update "$want" failed "The update was interrupted and the Hub is not fully running (version $(ua_installed)). Run ./hub start and ./hub doctor on the computer with the Hub."
+ua_result update "$want" ok "Aktualizováno na $want."	ua_result update "$want" ok "Updated to $want."
+ua_result update "$want" rolled_back "Aktualizace byla přerušena, Hub běží dál na verzi $old. Můžete ji spustit znovu."	ua_result update "$want" rolled_back "The update was interrupted, the Hub keeps running on version $old. You can start it again."
+ua_result update "$want" failed "Aktualizace byla přerušena. Na počítači s Hubem spusťte ./hub doctor."	ua_result update "$want" failed "The update was interrupted. Run ./hub doctor on the computer with the Hub."
+"") ua_check_error="Zdroj aktualizací zatím není nastavený." ;;	"") ua_check_error="The source of updates is not set up yet." ;;
+ua_check_error="Zdroj aktualizací neodpovídá. Zkontrolujte připojení k internetu."	ua_check_error="The source of updates does not respond. Check the internet connection."
+ua_check_error="Odpověď zdroje aktualizací nelze použít."	ua_check_error="The answer of the source of updates cannot be used."
+*) ua_check_error="Adresa zdroje aktualizací musí začínat https://." ;;	*) ua_check_error="The address of the source of updates has to start with https://." ;;
+ua_reason="Vydání neprošlo ověřením, nic se neinstalovalo."	ua_reason="The release did not pass verification, nothing was installed."
+ua_reason="Tato instalace nemá klíč pro ověření vydání. Aktualizujte ručně."	ua_reason="This installation has no key for verifying releases. Update by hand."
+0) ua_reason="Stažené vydání má jinou verzi, než je nabízená." ;;	0) ua_reason="The downloaded release has a different version from the one offered." ;;
+3) ua_reason="Tato instalace nemá klíč pro ověření vydání. Aktualizujte ručně." ;;	3) ua_reason="This installation has no key for verifying releases. Update by hand." ;;
+4) ua_reason="Podpis vydání nesouhlasí, nic se neinstalovalo." ;;	4) ua_reason="The signature of the release does not match, nothing was installed." ;;
+7) ua_reason="Balíček není novější než nainstalovaná verze $2 (k předchozí verzi se vraťte přes ./hub rollback)." ;;	7) ua_reason="The package is not newer than the installed version $2 (go back to the previous version with ./hub rollback)." ;;
+8) ua_reason="Na tuto verzi nelze přejít přímo, nejdřív je potřeba mezilehlá verze." ;;	8) ua_reason="You cannot go to this version directly, an intermediate version is needed first." ;;
+ua_refuse "$want" "Hub neběží, aktualizace se neprovedla."	ua_refuse "$want" "The Hub is not running, the update was not carried out."
+ua_refuse "$want" "Tato verze už není nabízená."	ua_refuse "$want" "This version is no longer offered."
+ua_result update "$want" failed "Vydání se nepodařilo stáhnout (připojení nebo místo na disku)."	ua_result update "$want" failed "The release could not be downloaded (connection or disk space)."
+info "Automatická aktualizace na $want odložena: režim nebo okno se během stahování změnily."	info "The automatic update to $want was postponed: the mode or the window changed during the download."
+ua_refuse "$want" "Stav aktualizace nelze zapsat, nic se neinstalovalo."	ua_refuse "$want" "The update state cannot be written, nothing was installed."
+ua_refuse "$want" "Balíček vydání nelze rozbalit." fail	ua_refuse "$want" "The release package cannot be unpacked." fail
+ua_result update "$want" failed "Verze $want je nainstalovaná a data jsou v pořádku, ale Hub neběží. Na počítači s Hubem spusťte ./hub start a ./hub doctor."	ua_result update "$want" failed "Version $want is installed and the data are fine, but the Hub is not running. Run ./hub start and ./hub doctor on the computer with the Hub."
+ua_result update "$want" rolled_back "Aktualizace se nezdařila, Hub se vrátil k verzi $old."	ua_result update "$want" rolled_back "The update failed, the Hub went back to version $old."
+ua_result update "$want" failed "Aktualizace se nezdařila. Na počítači s Hubem spusťte ./hub doctor."	ua_result update "$want" failed "The update failed. Run ./hub doctor on the computer with the Hub."
+ua_result parts "" refused "Není co měnit."	ua_result parts "" refused "There is nothing to change."
+ua_result parts "" failed "Změna části MCP servery se nezdařila. Na počítači s Hubem spusťte ./hub doctor."	ua_result parts "" failed "Changing the MCP servers part failed. Run ./hub doctor on the computer with the Hub."
+if profile_on mcp; then text="MCP servery jsou zapnuté. "; else text="MCP servery jsou vypnuté, data zůstala. "; fi	if profile_on mcp; then text="MCP servers are on. "; else text="MCP servers are off, the data were kept. "; fi
+ua_result parts "" failed "Změna firemní části se nezdařila. Na počítači s Hubem spusťte ./hub doctor."	ua_result parts "" failed "Changing the company part failed. Run ./hub doctor on the computer with the Hub."
+if [ "$company" = true ]; then text="${text}Firemní část je zapnutá."; else text="${text}Firemní část je vypnutá, data zůstala."; fi	if [ "$company" = true ]; then text="${text}The company part is on."; else text="${text}The company part is off, the data were kept."; fi
+ua_result parts "" ok "MCP servery jsou vypnuté, data zůstala."	ua_result parts "" ok "MCP servers are off, the data were kept."
+ua_result parts "" failed "Vypnutí MCP serverů se nezdařilo. Na počítači s Hubem spusťte ./hub apps off."	ua_result parts "" failed "Turning off MCP servers failed. Run ./hub apps off on the computer with the Hub."
+ua_result panel "" failed "Změna brány panelu se nezdařila. ${problem:-Na počítači s Hubem spusťte ./hub doctor.}"	ua_result panel "" failed "Changing the panel gate failed. ${problem:-Run ./hub doctor on the computer with the Hub.}"
+text="vypnutá"	text="off"
+! panel_running || text="zapnutá"	! panel_running || text="on"
+ua_result panel "" ok "Brána panelu je $text."	ua_result panel "" ok "The panel gate is $text."
+(umask 077 && mkdir -p "$(ua_dir)") || die "nelze vytvořit $(ua_dir)"	(umask 077 && mkdir -p "$(ua_dir)") || die "cannot create $(ua_dir)"
+if ua_check; then ua_result check "" ok "Zkontrolováno."; else ua_result check "" failed "$ua_check_error"; fi	if ua_check; then ua_result check "" ok "Checked."; else ua_result check "" failed "$ua_check_error"; fi
+(ua_enable) || warn "pomocníka pro aktualizace se nepodařilo zapnout, Hub jinak běží. Zkuste to znovu: ./hub update-agent enable --env $ENV_NAME"	(ua_enable) || warn "the update helper could not be turned on, otherwise the Hub is running. Try again: ./hub update-agent enable --env $ENV_NAME"
+ask UPDATE_AGENT "Zapnout aktualizace z prohlížeče? (ano/ne)" ano	ask UPDATE_AGENT "Turn on updates from the browser? (yes/no)" yes
+info "Aktualizace ze stránky Nastavení zapnete jednou: ./hub update-agent enable --env $ENV_NAME"	info "To allow updates from the Settings page, run once: ./hub update-agent enable --env $ENV_NAME"
+new_layout || die "instalovaná verze pomocníka nepodporuje; nejdřív ji aktualizujte"	new_layout || die "the installed version does not support the helper; update it first"
+ua_install_tool "$ROOT" || die "pomocníka nelze uložit do $(ua_dir)"	ua_install_tool "$ROOT" || die "the helper cannot be saved to $(ua_dir)"
+mkdir -p "${file%/*}" || die "nelze vytvořit ${file%/*}"	mkdir -p "${file%/*}" || die "cannot create ${file%/*}"
+} >"$file" || die "nelze zapsat $file"	} >"$file" || die "cannot write $file"
+die "launchd pomocníka nepřijal ($file)"	die "launchd did not accept the helper ($file)"
+mkdir -p "$HOME/.config/systemd/user" || die "nelze vytvořit $HOME/.config/systemd/user"	mkdir -p "$HOME/.config/systemd/user" || die "cannot create $HOME/.config/systemd/user"
+die "systemd pomocníka nepřijal (systemctl --user)"	die "systemd did not accept the helper (systemctl --user)"
+info "Aby pomocník běžel i bez přihlášení: sudo loginctl enable-linger $(id -un)"	info "To keep the helper running without being signed in: sudo loginctl enable-linger $(id -un)"
+info "Pomocník pro aktualizace je zapnutý (spouští se každé 2 minuty)."	info "The update helper is on (it runs every 2 minutes)."
+[ $# -le 1 ] || die "použití: ./hub update-agent run|enable|disable|status"	[ $# -le 1 ] || die "usage: ./hub update-agent run|enable|disable|status"
+apps_stop_all || warn "místní aplikace běží dál bez dohledu"	apps_stop_all || warn "local apps keep running without supervision"
+info "Pomocník pro aktualizace je vypnutý."	info "The update helper is off."
+if [ -f "$file" ]; then info "Pomocník: zapnutý ($file)"; else info "Pomocník: vypnutý (./hub update-agent enable --env $ENV_NAME)"; fi	if [ -f "$file" ]; then info "Helper: on ($file)"; else info "Helper: off (./hub update-agent enable --env $ENV_NAME)"; fi
+info "Nainstalováno: $(ua_installed)"	info "Installed: $(ua_installed)"
+[ -z "$ua_last_check" ] || info "Poslední kontrola: $ua_last_check${ua_check_error:+ ($ua_check_error)}"	[ -z "$ua_last_check" ] || info "Last check: $ua_last_check${ua_check_error:+ ($ua_check_error)}"
+[ -z "$ua_avail_version" ] || info "K dispozici: $ua_avail_version"	[ -z "$ua_avail_version" ] || info "Available: $ua_avail_version"
+[ -z "$ua_last_action" ] || info "Poslední operace: $ua_last_message ($ua_last_at)"	[ -z "$ua_last_action" ] || info "Last operation: $ua_last_message ($ua_last_at)"
+*) die "použití: ./hub update-agent run|enable|disable|status" ;;	*) die "usage: ./hub update-agent run|enable|disable|status" ;;
+have=1 mode=ponechat	have=1 mode=keep
+local agent=ano	local agent=yes
+[ "$(env_get HUB_INSTALL)" = started ] || ua_enabled || agent=ne	[ "$(env_get HUB_INSTALL)" = started ] || ua_enabled || agent=no
+kind=*) want="uzel druhu ${want#kind=}" ;;	kind=*) want="a node of kind ${want#kind=}" ;;
+status | doctor                                       stav a diagnostika	status | doctor                                       status and diagnostics

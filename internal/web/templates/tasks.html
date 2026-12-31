@@ -1,0 +1,17 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Types}}<div class="actions">{{range .Types}}<a class="button secondary" href="/tasks/new?type={{.Value}}">+ {{.Label}}</a> {{end}}</div>{{end}}
+<form class="filters" method="get" action="/tasks" role="search">
+<div><label for="q">Hledat v zadání</label><input id="q" type="search" name="q" value="{{.Query}}"></div>
+<div><label for="state">Stav</label><select id="state" name="state"><option value="">Všechny</option>
+{{range .States}}<option value="{{.Value}}" {{if eq .Value $.Data.V.State}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<div><label for="space">Prostor</label><select id="space" name="space"><option value="">Všechny</option>
+{{range .Spaces}}<option value="{{.Slug}}" {{if eq .Slug $.Data.V.Space}}selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<button class="secondary">Filtrovat</button>
+</form>
+{{if .Tasks}}<ul class="list">{{range .Tasks}}<li><a href="/tasks/{{.ID}}">
+<span class="excerpt">{{.Instruction}}</span>
+<span class="meta">{{template "state" .State}}{{if .Demo}}<span class="tag warn">demo</span>{{end}}<span class="tag">{{index $.Data.V.Names .Space}}</span> {{local .CreatedAt}}{{if .StateNote}} · {{.StateNote}}{{end}}</span>
+</a></li>{{end}}</ul>
+{{else}}<p class="empty">Žádné úkoly neodpovídají.</p>{{end}}
+{{if .Next}}<p><a class="button secondary" href="{{.Next}}">Další stránka</a></p>{{end}}
+{{end}}{{end}}

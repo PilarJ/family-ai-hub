@@ -1,0 +1,8 @@
+# Allow list: nothing else (secrets, backups, git history) reaches the build.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!scripts/third-party.sh
+.hub-data

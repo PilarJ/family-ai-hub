@@ -1,0 +1,9 @@
+{
+ "soubor %s není certifikát ve formátu PEM": "the file %s is not a certificate in PEM format",
+ "certifikát %s nelze přečíst: %w": "the certificate %s cannot be read: %w",
+ "zadejte alespoň jedno jméno nebo IP adresu": "enter at least one name or IP address",
+ "neplatné jméno %q: uveďte jen hostitele bez schématu a portu": "invalid name %q: give only the host, without scheme or port",
+ "certifikát v %s nelze načíst: %w": "the certificate in %s cannot be loaded: %w",
+ "stávající CA nelze načíst: %w": "the existing CA cannot be loaded: %w",
+ "stávající certifikát není certifikační autorita": "the existing certificate is not a certificate authority"
+}

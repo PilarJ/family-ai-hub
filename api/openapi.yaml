@@ -1,0 +1,850 @@
+openapi: 3.1.0
+info:
+  title: Family AI Hub
+  version: "1.0"
+  summary: Shared family memory, task queue and reading of household state.
+  description: |
+    Identity comes only from a verified bearer token; there is no user_id parameter. The API does not read session cookies.
+    Unknown query parameters and unknown JSON fields are rejected. Times are RFC 3339 in UTC.
+    Errors have the single shape `Error`; the codes are described in api/errors.md. Every response carries `X-Correlation-ID`.
+
+    Listeners: private (everything below except `/v1/work-invoices/summary`), public (only `/mcp`, `/oauth/*`,
+    `/.well-known/*`, `/static/style.css`; REST does not exist here), company (`/mcp`, `/v1/me`,
+    `/v1/work-invoices/summary`, `/v1/tasks`, `/v1/tasks/{id}`, `/v1/work/*`, OAuth and sign-in, `/healthz`,
+    `/readyz`). The company listener has its own database and queue and knows the single task type `work.invoice_summary`;
+    the family interface rejects it. Tasks there require the right to the company overview (tool work_invoice_summary
+    a role work_reader).
+servers:
+  - url: http://127.0.0.1:8480
+    description: Private listener (address depends on the installation).
+security:
+  - bearer: []
+tags:
+  - { name: identity }
+  - { name: memories }
+  - { name: tasks }
+  - { name: home }
+  - { name: work-invoices, description: Company listener only. }
+  - { name: worker, description: Worker nodes. Accepts only a node token. }
+  - { name: mcp }
+  - { name: oauth }
+  - { name: operations }
+
+paths:
+  /v1/me:
+    get:
+      tags: [identity]
+      summary: Current identity, spaces and allowed tools (MCP whoami)
+      description: Requires the whoami tool.
+      responses:
+        "200": { description: Identity, content: { application/json: { schema: { $ref: "#/components/schemas/Me" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/search:
+    get:
+      tags: [memories]
+      summary: Search as you type in notes and tasks
+      description: |
+        Searches as you type and also finds the start of a word and a common typo. Notes only with the memory_search tool, tasks
+        only with task_list; each source returns only records visible to the caller. Order: number of matched words,
+        exact match and stem before start of word and typo, then newer. No total counts and no paging.
+        An empty q returns nothing.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 8 } }
+      responses:
+        "200": { description: Best matches, content: { application/json: { schema: { $ref: "#/components/schemas/SearchResult" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/memories:
+    get:
+      tags: [memories]
+      summary: Search in memory (MCP memory_search)
+      description: |
+        Requires the memory_search tool. An empty q returns the newest records. Otherwise it searches by Czech stems,
+        start of word (from 2 letters) and with a typo (1 in words of 4 to 7 letters, 2 from 8; not in numbers).
+        Orders by number of matched words, then exact match, start of word, typo, then newer.
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { $ref: "#/components/parameters/space" }
+        - { $ref: "#/components/parameters/limit" }
+        - { $ref: "#/components/parameters/cursor" }
+      responses:
+        "200": { description: A page of records, content: { application/json: { schema: { $ref: "#/components/schemas/MemoryPage" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [memories]
+      summary: Save a record (MCP memory_save)
+      description: Requires the memory_save tool. An empty space means private.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemoryInput" }
+            example: { space: family, text: "We are going on a trip on Saturday.", source: "Adam" }
+      responses:
+        "201":
+          description: Saved; recipients are the people who will see the record.
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Memory" } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/memories/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [memories]
+      summary: Record detail
+      description: Requires the memory_search tool.
+      responses:
+        "200": { description: Record, content: { application/json: { schema: { $ref: "#/components/schemas/Memory" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [memories]
+      summary: Edit with version check (MCP memory_update)
+      description: |
+        Requires the memory_update tool. An older version returns 409 version_conflict.
+        `voice_allowed: true` is allowed only for a web administration session; others get 403.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MemoryPatch" }
+            example: { version: 1, text: "The trip is on Sunday." }
+      responses:
+        "200": { description: New version, content: { application/json: { schema: { $ref: "#/components/schemas/Memory" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [memories]
+      summary: Removal (web administration session only)
+      description: |
+        Deletion is confirmed by a person. An application bearer token (OAuth and PAT) always gets 403 forbidden;
+        only a session token passes.
+      parameters:
+        - { name: version, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "204": { description: Removed }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/memories/{id}/attachments:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [memories]
+      summary: List of attachments
+      description: Requires the memory_search tool.
+      responses:
+        "200":
+          description: Attachments
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/Attachment" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [memories]
+      summary: Add an attachment
+      description: Requires the memory_save tool. The body is the file itself (not multipart), at most 5 MiB.
+      parameters:
+        - { name: filename, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          "*/*": { schema: { type: string, contentMediaType: application/octet-stream } }
+      responses:
+        "201":
+          description: Saved
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Attachment" } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/attachments/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [memories]
+      summary: Download an attachment
+      description: Requires the memory_search tool. Always Content-Disposition attachment.
+      responses:
+        "200": { description: Obsah souboru, content: { "*/*": { schema: { type: string, contentMediaType: application/octet-stream } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/records/{id}/files:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [core]
+      summary: Attach a file to a module record
+      description: >-
+        The body is the file itself (at most 20 MB) and is stored encrypted. Home network only;
+        the public address neither stores nor serves files.
+      parameters:
+        - { name: filename, in: query, required: true, schema: { type: string } }
+        - { name: role, in: query, schema: { type: string, maxLength: 32 }, description: For example receipt, photo, scan. }
+      requestBody:
+        required: true
+        content: { "*/*": { schema: { type: string, contentMediaType: application/octet-stream } } }
+      responses:
+        "201": { description: Stored file, content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/files/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [core]
+      summary: Download a file
+      description: Always Content-Disposition attachment. Opening is recorded in the audit.
+      responses:
+        "200": { description: Obsah souboru, content: { "*/*": { schema: { type: string, contentMediaType: application/octet-stream } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/files/{id}/preview:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [core]
+      summary: Image preview without location and device data
+      responses:
+        "200": { description: Preview, content: { image/jpeg: { schema: { type: string, contentMediaType: image/jpeg } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/export:
+    get:
+      tags: [memories]
+      summary: Export everything the caller may read (JSON lines)
+      description: Requires the memory_search tool. If the export fails midway, the connection is cut.
+      responses:
+        "200": { description: One JSON object per line, content: { application/x-ndjson: { schema: { type: string } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/tasks:
+    get:
+      tags: [tasks]
+      summary: Task overview (MCP task_list)
+      description: Requires the task_list tool.
+      parameters:
+        - { name: q, in: query, description: Words from the instruction., schema: { type: string } }
+        - { $ref: "#/components/parameters/space" }
+        - { name: state, in: query, schema: { $ref: "#/components/schemas/TaskState" } }
+        - { $ref: "#/components/parameters/limit" }
+        - { $ref: "#/components/parameters/cursor" }
+      responses:
+        "200": { description: A page of tasks, content: { application/json: { schema: { $ref: "#/components/schemas/TaskPage" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [tasks]
+      summary: Create a task (MCP task_create)
+      description: |
+        On the company listener only type=work.invoice_summary, space=work and instruction = a YYYY-MM-DD date;
+        result.output has the shape InvoiceSummary. Otherwise:
+
+        Requires the task_create tool and write permission in the space. A new task returns 202. Repeating the same
+        request with the same idempotency_key returns 200 with the same ID (created=false). Different content under the same
+        key returns 409 idempotency_conflict. The server chooses the target by type.
+        code.propose_change requires a project that the host administrator has explicitly assigned to the requester
+        (hubd admin project grant) and that some worker node offers. An unknown or unassigned project returns
+        stejnou chybu 400 invalid_request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskInput" }
+            example:
+              type: ha.propose_change
+              space: home
+              instruction: Propose a change to water heating and keep the minimum run time.
+              idempotency_key: demo-boiler-001
+      responses:
+        "202":
+          description: Accepted
+          headers: { Location: { schema: { type: string, examples: ["/v1/tasks/0b0c…"] } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/TaskResponse" } } }
+        "200":
+          description: Idempotent repeat
+          headers: { Location: { schema: { type: string } } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/TaskResponse" } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/tasks/{id}:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [tasks]
+      summary: State, proposal and result (MCP task_get)
+      description: Requires the task_get tool.
+      responses:
+        "200": { description: Task, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/tasks/{id}/events:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    get:
+      tags: [tasks]
+      summary: State history
+      description: Requires the task_get tool.
+      responses:
+        "200":
+          description: Events
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/TaskEvent" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/tasks/{id}/cancel:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [tasks]
+      summary: Cancel a task
+      description: Requires the task_create tool. No body.
+      responses:
+        "200": { description: Cancelled task, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/home/entities:
+    get:
+      tags: [home]
+      summary: Allowed aliases (without querying HA)
+      description: Requires the home_read tool.
+      responses:
+        "200":
+          description: Aliases
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: "#/components/schemas/HomeState" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/home/entities/{alias}:
+    parameters: [{ name: alias, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [home]
+      summary: Value with measurement time (MCP home_read)
+      description: >-
+        Requires the home_read tool. The private interface reads the value live; stale=true means
+        the last known value. The public interface cannot reach Home Assistant and returns the value
+        that the private process refreshes every 30 s (HUB_HOME_REFRESH); stale=true when it has not
+        refreshed it for more than three intervals (90 s by default), for example during an HA outage.
+        The alias's stale_after applies to both.
+      responses:
+        "200": { description: Value, content: { application/json: { schema: { $ref: "#/components/schemas/HomeReading" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/work-invoices/summary:
+    get:
+      tags: [work-invoices]
+      summary: Invoice summary by currency (read only)
+      description: Company listener only. Requires the work_invoice_summary tool and membership of the work space.
+      parameters:
+        - { name: as_of, in: query, description: Defaults to today., schema: { type: string, format: date } }
+      responses:
+        "200": { description: Summary, content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceSummary" } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/work/claim:
+    post:
+      tags: [worker]
+      summary: Claim a task
+      description: |
+        A missing engine, or one different from the node registration, returns 403 forbidden; nothing is assigned, an audit entry
+        is written and the administration shows the node with a problem. A node of kind ha_bridge and a studio with the code queue must be
+        registered as cloud. A node of kind work serves only the company queue work and gets work only on the company
+        listener; no other node may have the work queue.
+      security: [{ nodeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [engine]
+              properties:
+                version: { type: string }
+                engine:
+                  type: string
+                  enum: [local, cloud]
+                  description: Where the worker actually sends the content. Must match the node registration.
+      responses:
+        "200": { description: Assignment, content: { application/json: { schema: { $ref: "#/components/schemas/Assignment" } } } }
+        "204": { description: No work }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/work/{id}/heartbeat:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [worker]
+      summary: Extend the lease
+      security: [{ nodeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lease_id]
+              properties:
+                lease_id: { type: string }
+                phase:
+                  type: string
+                  enum: ["", validating, cli_started, cli_finished]
+                  description: The Hub records cli_started and cli_finished in the task history once per run; they do not change the state.
+      responses:
+        "200":
+          description: New expiry; cancel=true means stop.
+          content:
+            application/json:
+              schema: { type: object, properties: { lease_until: { type: string, format: date-time }, cancel: { type: boolean } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/work/{id}/start:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [worker]
+      summary: Confirm the first write of a deployment
+      description: |
+        The applier asks after the backup, just before the first write. At that moment the Hub verifies again the node, lease,
+        applying state, validity of the approval and of the proposal, and the permissions of the approver and the requester. On 409 approval_invalid
+        or with no response the applier writes nothing; after a refusal it submits the result not_started.
+      security: [{ nodeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lease_id]
+              properties: { lease_id: { type: string } }
+      responses:
+        "204": { description: Go ahead and write }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/work/{id}/result:
+    parameters: [{ $ref: "#/components/parameters/id" }]
+    post:
+      tags: [worker]
+      summary: Submit the result
+      description: Only the holder of a valid lease, otherwise 409 lease_lost. An identical repeated delivery returns 200. Body at most 4 MiB.
+      security: [{ nodeToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkResult" }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { type: object, properties: { status: { const: ok } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /mcp:
+    post:
+      tags: [mcp]
+      summary: MCP Streamable HTTP (stateless, JSON responses)
+      description: |
+        JSON-RPC according to MCP; the tools are described in api/mcp-tools.json. Accept must contain application/json
+        and text/event-stream. The Origin header, if present, must match the Hub's address. Without a valid token 401
+        s `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource/mcp"`.
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        "200": { description: JSON-RPC response, content: { application/json: { schema: { type: object } } } }
+        "202": { description: Notification accepted }
+        default: { $ref: "#/components/responses/Error" }
+
+  /healthz:
+    get:
+      tags: [operations]
+      summary: The process is running
+      security: []
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+
+  /readyz:
+    get:
+      tags: [operations]
+      summary: Database and schema are ready
+      security: []
+      responses:
+        "200": { description: Ready, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+        "503": { $ref: "#/components/responses/Error" }
+
+  /metrics:
+    get:
+      tags: [operations]
+      summary: Metriky Prometheus
+      description: Private listener only. process_resident_memory_bytes and peak exist only on Linux.
+      security: [{ metricsToken: [] }]
+      responses:
+        "200": { description: Text, content: { text/plain: { schema: { type: string } } } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /.well-known/oauth-protected-resource:
+    get: &resourceMetadata
+      tags: [oauth]
+      summary: Protected resource metadata (RFC 9728)
+      security: []
+      responses:
+        "200": { description: resource a authorization_servers, content: { application/json: { schema: { type: object } } } }
+  /.well-known/oauth-protected-resource/mcp:
+    get: *resourceMetadata
+  /.well-known/oauth-authorization-server:
+    get: &serverMetadata
+      tags: [oauth]
+      summary: Authorization server metadata (RFC 8414)
+      security: []
+      responses:
+        "200": { description: Metadata, content: { application/json: { schema: { type: object } } } }
+  /.well-known/openid-configuration:
+    get: *serverMetadata
+  /oauth/register:
+    post:
+      tags: [oauth]
+      summary: Dynamic client registration (RFC 7591)
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      responses:
+        "201": { description: client_id, content: { application/json: { schema: { type: object } } } }
+        "400": { $ref: "#/components/responses/OAuthError" }
+  /oauth/authorize:
+    get:
+      tags: [oauth]
+      summary: Consent page (PKCE S256 required)
+      security: []
+      responses:
+        "200": { description: Consent form, content: { text/html: { schema: { type: string } } } }
+        "303": { description: Redirect to sign-in or to the client }
+    post:
+      tags: [oauth]
+      summary: The user's decision from the form
+      security: []
+      responses:
+        "303": { description: Redirect to the client with code and iss }
+  /oauth/token:
+    post:
+      tags: [oauth]
+      summary: Code exchange and token refresh
+      security: []
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object } } } }
+      responses:
+        "200": { description: access_token a refresh_token, content: { application/json: { schema: { type: object } } } }
+        "400": { $ref: "#/components/responses/OAuthError" }
+  /oauth/revoke:
+    post:
+      tags: [oauth]
+      summary: Token revocation (RFC 7009)
+      security: []
+      requestBody: { required: true, content: { application/x-www-form-urlencoded: { schema: { type: object } } } }
+      responses:
+        "200": { description: Done }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, description: "OAuth access token or personal access token (PAT, private listener only)." }
+    nodeToken: { type: http, scheme: bearer, description: Worker node token. }
+    metricsToken: { type: http, scheme: bearer, description: HUB_METRICS_TOKEN. }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    space: { name: space, in: query, description: "private, parents, family, home, child or a space slug; empty = all.", schema: { type: string } }
+    limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+    cursor: { name: cursor, in: query, schema: { type: string } }
+  responses:
+    Error:
+      description: |
+        400 invalid_request, 401 unauthorized, 403 forbidden, 404 not_found, 405 a 415 invalid_request,
+        409 version_conflict, idempotency_conflict, state_conflict, lease_lost, approval_invalid, 413 too_large,
+        421 forbidden (foreign Host header), 429 rate_limited, 500 internal, 503 unavailable.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: not_found, message: The record does not exist or you do not have access to it., correlation_id: 9f2c1a7b3d4e5f6a7b8c9d0e } }
+    OAuthError:
+      description: Error according to OAuth 2.1.
+      content:
+        application/json:
+          schema: { type: object, properties: { error: { type: string }, error_description: { type: string } } }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, correlation_id]
+          properties:
+            code:
+              type: string
+              enum: [unauthorized, forbidden, not_found, version_conflict, idempotency_conflict, state_conflict, lease_lost, approval_invalid, invalid_request, too_large, rate_limited, unavailable, internal]
+            message: { type: string }
+            correlation_id: { type: string }
+    Health:
+      type: object
+      properties: { status: { type: string }, version: { type: string } }
+    Me:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        display_name: { type: string }
+        profile: { type: string, enum: [adult, child, voice, service] }
+        is_owner: { type: boolean }
+        connection_id: { type: string }
+        connection_kind: { type: string, enum: [oauth, pat, session] }
+        spaces:
+          type: array
+          items:
+            type: object
+            properties: { slug: { type: string }, name: { type: string }, kind: { type: string }, role: { type: string }, can_write: { type: boolean } }
+        tools: { type: array, items: { type: string } }
+        demo: { type: boolean }
+        version: { type: string }
+    Memory:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        space: { type: string }
+        author_id: { type: string }
+        author: { type: string }
+        text: { type: string }
+        source: { type: string }
+        status: { type: string, enum: [active, proposed] }
+        version: { type: integer }
+        valid_until: { type: string, format: date-time }
+        voice_allowed: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        recipients: { type: array, items: { type: string } }
+    SearchResult:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, id, space, text, at]
+            properties:
+              kind: { type: string, enum: [memory, task] }
+              id: { type: string, format: uuid }
+              space: { type: string }
+              text: { type: string, description: Start of the note or instruction on one line. }
+              state: { type: string, description: "Task state; for a note only proposed (waiting for a parent)." }
+              at: { type: string, format: date-time }
+    MemoryPage:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Memory" } }, next_cursor: { type: string } }
+    MemoryInput:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        space: { type: string }
+        text: { type: string, maxLength: 8000 }
+        source: { type: string }
+        valid_until: { type: string, format: date-time }
+        voice_allowed: { type: boolean }
+    MemoryPatch:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+        text: { type: string, maxLength: 8000 }
+        valid_until: { type: string, format: date-time }
+        clear_valid_until: { type: boolean }
+        voice_allowed: { type: boolean }
+    Attachment:
+      type: object
+      properties:
+        id: { type: string }
+        memory_id: { type: string }
+        filename: { type: string }
+        content_type: { type: string }
+        size: { type: integer }
+        sha256: { type: string }
+        created_at: { type: string, format: date-time }
+    TaskState:
+      type: string
+      enum: [queued, running, validating, awaiting_approval, applying, verified, manual_deploy_required, rejected, failed, cancelled, expired, rollback_required]
+      description: |
+        manual_deploy_required: proposal ready, NOT DEPLOYED, deploy it by hand. A final state,
+        it cannot be approved; the reason is in state_note and result.manual_deploy, the change in result.diff.
+    TaskInput:
+      type: object
+      additionalProperties: false
+      required: [type, space, instruction, idempotency_key]
+      properties:
+        type: { type: string, enum: [code.propose_change, ha.propose_change, text.summarize, work.invoice_summary], description: work.invoice_summary only on the company listener. }
+        space: { type: string }
+        instruction: { type: string }
+        project:
+          type: string
+          description: Required for code.propose_change; only a project explicitly assigned to the requester.
+        idempotency_key: { type: string }
+        deadline: { type: string, format: date-time }
+    Task:
+      type: object
+      properties:
+        id: { type: string }
+        space_id: { type: string }
+        space: { type: string }
+        requester_id: { type: string }
+        requester: { type: string }
+        type: { type: string }
+        target: { type: string }
+        instruction: { type: string }
+        project: { type: string }
+        state: { $ref: "#/components/schemas/TaskState" }
+        state_note: { type: string }
+        demo: { type: boolean, description: "Simulated data: a demo installation, or a worker node or source marked it so." }
+        idempotency_key: { type: string }
+        attempts: { type: integer }
+        deadline: { type: string, format: date-time }
+        lease_until: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+        result: { $ref: "#/components/schemas/TaskResult", description: "For code.propose_change only while the caller has the project assigned; once removed, error_message is missing too." }
+        proposal: { $ref: "#/components/schemas/Proposal" }
+        error_code: { type: string }
+        error_message: { type: string }
+        approval_path: { type: string, description: Opening the link approves nothing. }
+    TaskResponse:
+      allOf:
+        - { $ref: "#/components/schemas/Task" }
+        - type: object
+          required: [detail_path, created]
+          properties:
+            detail_path:
+              type: string
+              examples: ["/tasks/0b0c…", "/v1/tasks/0b0c…"]
+              description: |
+                Relative address of the detail on the listener that answered. Private: a web administration page
+                `/tasks/{id}` (sign-in in the browser). Company: `/v1/tasks/{id}` (same token).
+                MCP task_create returns the same; on the public listener, where there is no such address,
+                the field is absent and the detail is read with the task_get tool.
+            created: { type: boolean }
+    TaskPage:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Task" } }, next_cursor: { type: string } }
+    TaskEvent:
+      type: object
+      properties:
+        at: { type: string, format: date-time }
+        from: { $ref: "#/components/schemas/TaskState" }
+        to: { $ref: "#/components/schemas/TaskState" }
+        note: { type: string }
+    TaskResult:
+      type: object
+      properties:
+        summary: { type: string }
+        diff: { type: string }
+        tests: { $ref: "#/components/schemas/TestReport" }
+        output: {}
+        rolled_back: { type: boolean }
+        manual_deploy: { type: string, description: "The proposal is not deployed; why a person has to deploy it by hand." }
+        demo: { type: boolean }
+        timing:
+          type: object
+          properties: { queued_ms: { type: integer }, run_ms: { type: integer }, approval_ms: { type: integer }, apply_ms: { type: integer } }
+    TestReport:
+      type: object
+      properties: { command: { type: string }, exit_code: { type: integer }, output: { type: string } }
+    Validation:
+      type: object
+      properties:
+        ok: { type: boolean }
+        checks:
+          type: array
+          items: { type: object, properties: { name: { type: string }, ok: { type: boolean }, detail: { type: string } } }
+    FileChange:
+      type: object
+      properties:
+        path: { type: string }
+        before: { type: [string, "null"] }
+        after: { type: [string, "null"] }
+    Proposal:
+      type: object
+      properties:
+        id: { type: string }
+        task_id: { type: string }
+        revision: { type: integer }
+        base_revision: { type: string }
+        diff: { type: string }
+        files: { type: array, items: { $ref: "#/components/schemas/FileChange" } }
+        fingerprint: { type: string }
+        summary: { type: string }
+        validation: { $ref: "#/components/schemas/Validation" }
+        status: { type: string, enum: [open, approved, rejected, superseded, applied, expired] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+    HomeState:
+      type: object
+      properties:
+        alias: { type: string }
+        label: { type: string }
+        value: { type: string }
+        unit: { type: string }
+        measured_at: { type: string, format: date-time }
+        fetched_at: { type: string, format: date-time }
+        stale: { type: boolean }
+        demo: { type: boolean }
+    HomeReading:
+      allOf:
+        - { $ref: "#/components/schemas/HomeState" }
+        - type: object
+          properties:
+            measured_at_utc: { type: string, format: date-time }
+            measured_at_local: { type: string, format: date-time }
+      examples:
+        - { alias: battery_soc, label: Baterie, value: "81", unit: "%", measured_at: "2026-07-01T10:00:00Z", measured_at_utc: "2026-07-01T10:00:00Z", measured_at_local: "2026-07-01T12:00:00+02:00", stale: false, demo: true }
+    InvoiceSummary:
+      type: object
+      properties:
+        as_of: { type: string, format: date }
+        currencies:
+          type: array
+          items: { type: object, properties: { currency: { type: string }, count: { type: integer }, total: { type: string } } }
+        source: { type: string }
+        demo: { type: boolean }
+    Assignment:
+      type: object
+      properties:
+        task_id: { type: string }
+        lease_id: { type: string }
+        lease_until: { type: string, format: date-time }
+        operation: { type: string, enum: [propose, apply] }
+        type: { type: string }
+        instruction: { type: string }
+        project: { type: string }
+        attempt: { type: integer }
+        deadline: { type: string, format: date-time }
+        demo: { type: boolean }
+        plan:
+          type: object
+          properties:
+            proposal_id: { type: string }
+            base_revision: { type: string }
+            fingerprint: { type: string }
+            may_start:
+              type: boolean
+              description: The approval is valid right now. Without it the applier may only finish or roll back a write already started; otherwise it reports not_started.
+            files: { type: array, items: { $ref: "#/components/schemas/FileChange" } }
+            reconcile: { type: boolean }
+    WorkResult:
+      type: object
+      additionalProperties: false
+      required: [lease_id, outcome]
+      properties:
+        lease_id: { type: string }
+        outcome: { type: string, enum: [proposal, completed, failed, retry, applied, base_changed, not_started, rolled_back, rollback_required] }
+        summary: { type: string }
+        validation: { $ref: "#/components/schemas/Validation" }
+        files: { type: array, items: { $ref: "#/components/schemas/FileChange" } }
+        diff: { type: string }
+        manual_deploy:
+          type: string
+          description: "Only ha.propose_change with outcome completed: the reason for manual deployment; the change is in diff, files are not sent."
+        tests: { $ref: "#/components/schemas/TestReport" }
+        output: {}
+        demo:
+          type: boolean
+          description: "The result comes from a simulated source. It only adds the mark to the task, never removes it."
+        error_code: { type: string }
+        error_message: { type: string }

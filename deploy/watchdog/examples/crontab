@@ -1,0 +1,3 @@
+# crontab -e on the watching computer. Adjust the paths and the address.
+# /readyz also checks the database; /healthz only says the process runs.
+* * * * * $HOME/hub-watchdog/hub-watchdog.sh --url https://hub.example.lan:8470/readyz --cacert $HOME/hub-watchdog/ca.crt --webhook-file $HOME/hub-watchdog/webhook >>$HOME/hub-watchdog/watchdog.log 2>&1

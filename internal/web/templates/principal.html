@@ -1,0 +1,38 @@
+{{define "content"}}{{with .Data.V}}
+<p class="meta"><span class="tag">{{.Kind}}</span>{{if ne .P.Status "active"}}<span class="tag bad">zablokován</span>{{end}} <code>{{.P.Name}}</code></p>
+{{if .Self}}<p class="hint">Vlastní heslo změníte se znalostí starého na stránce <a href="/connections">Připojení</a>. Když ho neznáte, obnoví ho správce počítače příkazem <code>./hub invite {{.P.Name}}</code>.</p>
+{{else if .Person}}<form class="card" method="post" action="{{.Path}}/invite"><h2>Pozvánka</h2>
+<p>Jednorázový odkaz, kterým si člověk nastaví heslo. Platí 48 hodin.</p><button class="secondary">Vytvořit pozvánku</button></form>{{end}}
+
+<h2>Prostory</h2>
+{{if .Grants}}<ul class="list">{{range .Grants}}<li class="row"><div><span class="excerpt">{{.Space}}</span><span class="meta">{{.Role}}</span></div>
+<form method="post" action="{{$.Data.V.Path}}/grant"><input type="hidden" name="space" value="{{.Space}}"><input type="hidden" name="revoke" value="1"><button class="danger">Odebrat<span class="sr"> {{.Space}}</span></button></form></li>{{end}}</ul>
+{{else}}<p class="empty">Jen vlastní soukromý prostor, pokud ho účet má.</p>{{end}}
+<details><summary>Přidat oprávnění</summary><form method="post" action="{{.Path}}/grant">
+<label for="space">Prostor</label><select id="space" name="space">{{range .Spaces}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+<label for="role">Role</label><select id="role" name="role">{{range .Roles}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+<button class="secondary">Přidělit</button></form></details>
+
+{{if .Publish}}<form class="card" method="post" action="{{.Path}}/publish"><h2>Co smí zařízení ukázat</h2>
+<p>Jen z rodinného prostoru. Soukromé a rodičovské záznamy se tu neobjeví nikdy, ani záznamy označené jako citlivé.</p>
+{{range .Publish}}<label class="check"><input type="checkbox" name="module" value="{{.Key}}" {{if .On}}checked{{end}}> {{.Name}}</label>{{end}}
+<button class="secondary">Uložit</button></form>{{end}}
+
+<form class="card" method="post" action="{{.Path}}/tools"><h2>Povolené nástroje</h2>
+<p>Omezení může jen ubírat z toho, co dovoluje profil.</p>
+{{range .Tools}}<label class="check"><input type="checkbox" name="tool" value="{{.Name}}" {{if .Allowed}}checked{{end}}> <code>{{.Name}}</code></label>{{end}}
+<button class="secondary">Uložit nástroje</button></form>
+
+<h2>Připojení</h2>
+{{if .Connections}}<ul class="list">{{range .Connections}}<li class="row"><div><span class="excerpt">{{seen .ClientName}}</span><span class="meta">{{.Label}} · naposledy {{local .LastUsedAt}}</span></div>
+<form method="post" action="{{$.Data.V.Path}}/connections/{{.ID}}/revoke"><button class="danger">Odvolat<span class="sr"> {{seen .ClientName}}</span></button></form></li>{{end}}</ul>
+{{else}}<p class="empty">Žádné aktivní připojení.</p>{{end}}
+
+{{if not .Self}}<form class="card" method="post" action="{{.Path}}/status">
+{{if eq .P.Status "active"}}<h2>Zablokovat účet</h2><input type="hidden" name="status" value="disabled">
+<label class="check"><input type="checkbox" name="sure" value="1" required> Účet se hned odhlásí ze všech aplikací</label>
+<button class="danger">Zablokovat</button>
+{{else}}<h2>Účet je zablokován</h2><input type="hidden" name="status" value="active"><button>Obnovit účet</button>{{end}}
+</form>{{end}}
+<p><a href="/admin">Zpět na správu</a></p>
+{{end}}{{end}}

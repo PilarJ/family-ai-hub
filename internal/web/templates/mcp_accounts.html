@@ -1,0 +1,29 @@
+{{define "content"}}{{with .Data.V}}
+<p><a href="/connections">← Připojení</a> · <a href="/connections/mcp/confirmations">Potvrzení objednávek</a></p>
+<h2>Účty u serverů</h2>
+{{template "unrevoked" .Unrevoked}}
+{{template "signin" .}}
+{{range .Accounts}}<section class="card">
+<h3>{{seen .Server}}</h3>
+<p>{{if eq .Status "connected"}}<span class="tag good">připojeno</span>{{else if eq .Status "needs_reconnect"}}<span class="tag bad">potřebuje nové přihlášení</span>{{else}}<span class="tag">nepřipojeno</span>{{end}}
+{{if .Household}}<span class="tag">společný účet domácnosti</span>{{end}}</p>
+{{if .CanManage}}{{if eq .Auth "oauth"}}<form method="post" action="/connections/mcp/accounts/{{.ServerID}}/link"><button class="secondary">{{if .Status}}Přihlásit znovu{{else}}Připojit účet{{end}}</button></form>
+<p class="hint">Přesměrujeme vás na stránku serveru. Heslo k němu Hub nevidí.</p>
+{{else}}<form method="post" action="/connections/mcp/accounts/{{.ServerID}}/secret">
+<label class="field">{{if eq .Auth "header"}}Hodnota hlavičky{{else}}Token{{end}}<input name="secret" type="password" autocomplete="off" autocapitalize="none" required></label>
+{{template "password" $.Data.V}}
+<button class="secondary">Uložit</button></form>{{end}}
+{{if .Status}}<form method="post" action="/connections/mcp/accounts/{{.ServerID}}/disconnect"><button class="danger">Odpojit</button></form>{{end}}
+{{else}}<p class="hint">Spravuje ho vlastník.</p>{{end}}
+</section>{{else}}<p class="empty">Žádný server, který byste používali, účet nepotřebuje.</p>{{end}}
+
+<h2>Co dostane která AI</h2>
+<p class="hint">Jen ze serverů, ke kterým máte oprávnění. Odškrtnutím server tomuto připojení skryjete.</p>
+{{range .Offered}}<form class="card" method="post" action="/connections/mcp/offered/{{.Connection.ID}}">
+<h3>{{seen .Connection.ClientName}}</h3>
+<p class="meta">{{.Connection.Label}}</p>
+{{range .Servers}}<input type="hidden" name="server" value="{{.ServerID}}">
+<label class="check"><input type="checkbox" name="offered" value="{{.ServerID}}"{{if .Offered}} checked{{end}}> <span>{{seen .Server}}</span></label>
+{{end}}<button class="secondary">Uložit</button>
+</form>{{else}}<p class="empty">Zatím není co nastavovat.</p>{{end}}
+{{end}}{{end}}

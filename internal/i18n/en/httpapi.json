@@ -1,0 +1,22 @@
+{
+ "Databáze nebo schéma nejsou připravené.": "The database or schema is not ready.",
+ "Přístup z domácí sítě je vypnutý.": "Access from the home network is switched off.",
+ "Firemní část Family AI Hub. Webová správa tu není: připojte klienta MCP na adresu /mcp tohoto serveru.\n": "The company part of Family AI Hub. There is no web interface here: connect an MCP client to the /mcp address of this server.\n",
+ "Server je přetížený, zkuste to za chvíli.": "The server is overloaded, try again in a moment.",
+ "Server na této adrese neobsluhuje. Použijte nastavenou adresu Hubu.": "The server does not serve this address. Use the configured Hub address.",
+ "Přes bránu panelu se přihlásí jen token účtu panelu.": "Only a dashboard account token can sign in through the panel gate.",
+ "Požadavek z této webové stránky není povolen.": "A request from this web page is not allowed.",
+ "Neplatné parametry adresy.": "Invalid address parameters.",
+ "Neznámý nebo opakovaný parametr adresy.": "Unknown or repeated address parameter.",
+ " nemá platnou hodnotu.": " does not have a valid value.",
+ " patří jen do adresy.": " belongs only in the address.",
+ "Pošlete soubor jako tělo požadavku s Content-Type a parametrem filename.": "Send the file as the request body with Content-Type and the filename parameter.",
+ "limit musí být 1 až ": "limit must be between 1 and ",
+ "Zpřístupnění pro hlas potvrďte ve webové správě Hubu.": "Confirm making it available to voice in the web interface of the Hub.",
+ "Mazání potvrďte ve webové správě Hubu.": "Confirm deleting in the web interface of the Hub.",
+ "Uveďte parametr version.": "Give the version parameter.",
+ "Neznámý stav úkolu.": "Unknown task state.",
+ "Metoda není povolena.": "The method is not allowed.",
+ "Očekáván Content-Type application/json.": "Content-Type application/json expected.",
+ "Tělo požadavku není platný JSON se známými poli.": "The request body is not valid JSON with known fields."
+}

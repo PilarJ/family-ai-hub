@@ -1,0 +1,6 @@
+{{define "content"}}
+<p>Šablony jsou vypnuté: samy nic nezakládají. Jen předvyplní formulář, který si upravíte a uložíte.</p>
+<ul class="plainlist">{{range .Data.V}}<li class="card"><h2>{{.Name}}</h2><p>{{.About}}</p>
+<p><a class="button secondary" href="/todos/new?template={{.Key}}">Předvyplnit formulář<span class="sr"> {{.Name}}</span></a></p></li>{{end}}</ul>
+<p><a href="/todos">Zpět na úkoly</a></p>
+{{end}}

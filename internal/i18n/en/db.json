@@ -1,0 +1,11 @@
+{
+ "databáze: %w": "database: %w",
+ "migrace %s: číslování musí být souvislé": "migration %s: the numbering must be continuous",
+ "migrace %s se liší od už provedené verze": "migration %s differs from the version already applied",
+ "doplnění slov pro hledání: %w": "filling in search words: %w",
+ "oprávnění role: %w": "role permissions: %w",
+ "schéma databáze nelze ověřit: %w": "the database schema cannot be verified: %w",
+ "schéma databáze je ve verzi %d, aplikace potřebuje %d: spusťte migraci": "the database schema is at version %d, the application needs %d: run the migration",
+ "schéma databáze vyžaduje novější aplikaci (nejméně schéma %d, tato má %d)": "the database schema requires a newer application (at least schema %d, this one has %d)",
+ "migrace %s: %w": "migration %s: %w"
+}

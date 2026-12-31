@@ -1,0 +1,25 @@
+# Tracked paths that publish-prepare.sh leaves out of the public repository,
+# one file or directory per line. Nothing is deleted from this repository.
+# The owner decides: remove a line to publish that path.
+
+# Original assignments: instructions for the agents and the owner's surroundings.
+Family-AI-Hub.md
+Family-AI-Hub-2.md
+Family-AI-Hub-M6-M10.md
+
+# Raw review reports and raw test output of one development machine.
+docs/reviews
+docs/test-evidence
+
+# A picture cannot be checked for text; it is published with the integration,
+# in the repository of its own (scripts/ha-repo.sh).
+deploy/ha-integration/custom_components/family_hub/brand
+
+# Working records of the development: status, reviews, trials and designs, with
+# details of one installation.
+STATUS.md
+REVIEW.md
+TEST-REPORT.md
+docs/m6-m15
+docs/research
+docs/navrh-brany.md

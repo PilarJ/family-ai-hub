@@ -1,0 +1,20 @@
+{{define "content"}}{{with .Data.V}}
+<p class="hint">Porcí: {{.R.Portions}} · <span class="tag">{{.R.Visibility}}</span>{{if .R.ArchivedAt}} <span class="tag">v archivu</span>{{end}}</p>
+<ul class="plainlist">{{range .R.Ingredients}}<li>{{.Summary}}{{if not .Known}} <span class="tag warn">složení neznámé</span>{{else}}{{range .Contains}} <span class="tag">{{.}}</span>{{end}}{{end}}</li>{{else}}<li class="empty">Suroviny nejsou zadané.</li>{{end}}</ul>
+{{if .R.Steps}}<h2>Postup</h2><p class="pre">{{.R.Steps}}</p>{{end}}
+{{if .R.Writable}}<details><summary>Upravit</summary><form method="post" action="/meals/recipes/{{.R.ID}}">
+<input type="hidden" name="version" value="{{.R.Version}}">
+<label class="field">Název<input name="name" required maxlength="200" value="{{.R.Title}}"></label>
+<label class="field">Pro kolik porcí<input type="number" name="portions" min="1" max="100" value="{{.R.Portions}}" required></label>
+<label class="field">Suroviny, každá na řádek<textarea name="ingredients" rows="8">
+{{.Lines}}</textarea></label>
+{{template "ingredients_hint"}}
+<label class="field">Postup<textarea name="steps" rows="5" maxlength="5000">
+{{.R.Steps}}</textarea></label>
+<button>Uložit</button></form>
+<form method="post" action="/meals/recipes/{{.R.ID}}">
+<input type="hidden" name="version" value="{{.R.Version}}">
+<input type="hidden" name="archived" value="{{if .R.ArchivedAt}}0{{else}}1{{end}}">
+<button class="secondary">{{if .R.ArchivedAt}}Vrátit z archivu{{else}}Uložit do archivu{{end}}</button></form></details>{{end}}
+<p><a href="/meals/recipes/">Zpět na recepty</a></p>
+{{end}}{{end}}

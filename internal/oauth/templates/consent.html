@@ -1,0 +1,18 @@
+{{define "content"}}
+<p>Aplikace <strong>{{seen .Data.Client}}</strong> žádá o přístup k vašemu účtu.</p>
+<dl>
+<dt>Účet</dt><dd>{{.Data.Account}} ({{.Data.Login}})</dd>
+<dt>Po potvrzení se vrátíte na</dt><dd><strong>{{.Data.Host}}</strong></dd>
+</dl>
+{{if not .Data.Verified}}<p>Název aplikace si zvolila sama a Hub jej neověřil. Povolte přístup jen tehdy, když jste připojení právě spustili vy.</p>{{end}}
+<h2>K čemu bude mít přístup</h2>
+<ul>{{range .Data.Spaces}}<li>{{.Name}}: {{.Right}}</li>{{else}}<li>Zatím k žádnému prostoru.</li>{{end}}</ul>
+<form method="post" action="/oauth/authorize">
+{{range $name, $value := .Data.Hidden}}<input type="hidden" name="{{$name}}" value="{{$value}}">{{end}}
+{{if .Data.Password}}<label for="password">Vaše heslo do Hubu (potřebné pro povolení)</label>
+<input id="password" name="password" type="password" autocomplete="current-password">{{end}}
+{{if .Data.Stale}}<p class="notice">Přístup povolíte až po novém přihlášení (platí 5 minut). <a href="{{.Data.Reauth}}">Přihlásit se znovu</a></p>{{end}}
+<p><button name="decision" value="allow">Povolit</button> <button name="decision" value="deny">Odmítnout</button></p>
+</form>
+<p><a href="{{.Data.Switch}}">Přihlásit se jiným účtem</a></p>
+{{end}}

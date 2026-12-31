@@ -1,0 +1,86 @@
+{{define "content"}}{{with .Data.V}}{{$v := .}}
+{{range .Board.Children}}{{$ch := .}}
+{{if not $v.Child}}<h2>{{.Display}}</h2>{{end}}
+<p class="value"><span aria-hidden="true">⭐</span> {{with .Balance}}{{.}}{{end}} <a class="hint" href="/kids/points?child={{.Name}}">historie<span class="sr"> bodů {{.Display}}</span></a></p>
+{{if .Chores}}<ul class="chores">{{range .Chores}}<li class="chore {{.State}}">
+<span class="pic" aria-hidden="true">{{.Emoji}}</span>
+<strong>{{.Title}}</strong>
+{{if .Points}}<span class="meta">⭐ {{.Points}}<span class="sr"> bodů</span></span>{{end}}
+{{if .Together}}<span class="meta"><span aria-hidden="true">👫</span><span class="sr">spolu:</span> {{range .Together}}{{.}} {{end}}</span>{{end}}
+{{if eq .State "todo"}}<form method="post" action="/kids/tasks/{{.TaskID}}/done">{{requestKey}}<button><span aria-hidden="true">✔</span> Hotovo<span class="sr"> {{.Title}}</span></button></form>
+{{else}}<span class="pic" aria-hidden="true">{{if eq .State "waiting"}}⏳{{else}}✅{{end}}</span><span>{{if eq .State "waiting"}}Čeká na rodiče{{else}}Splněno{{end}}</span>
+<form method="post" action="/kids/tasks/{{.TaskID}}/undo">{{requestKey}}<button class="secondary">Zpět<span class="sr"> {{.Title}}</span></button></form>{{end}}
+</li>{{end}}</ul>
+{{else}}<p class="lead"><span aria-hidden="true">🎉</span> Dnes nic nezbývá.</p>{{end}}
+{{if and $v.Child .Rewards}}<h2>Odměny</h2><ul class="chores">{{range .Rewards}}<li class="chore">
+<span class="pic" aria-hidden="true">{{.Emoji}}</span><strong>{{.Title}}</strong><span class="meta">⭐ {{.Price}}</span>
+{{if .Asked}}<span>⏳ Čeká na rodiče</span>{{else}}<form method="post" action="/kids/rewards/{{.ID}}/request">{{requestKey}}<button{{if not .CanBuy}} disabled{{end}}>Chci<span class="sr"> {{.Title}}</span></button></form>{{end}}
+</li>{{end}}</ul>{{end}}
+{{else}}<p class="empty">{{if .Parent}}V rodině není žádné dítě s vlastním účtem.{{else}}Žádné povinnosti.{{end}}</p>{{end}}
+
+{{if .Parent}}
+<section class="card"><h2>Ke schválení</h2>
+{{if .Board.Waiting}}<ul class="plainlist lines">{{range .Board.Waiting}}<li><div>{{.Emoji}} {{.Title}} <span class="meta">{{range .Children}}{{.}} {{end}}· ⭐ {{.Points}}</span></div>
+<div class="actions"><form method="post" action="/kids/tasks/{{.TaskID}}/approve"><input type="hidden" name="approve" value="1"><input type="hidden" name="round" value="{{.Round}}"><button>Schválit<span class="sr"> {{.Title}}</span></button></form>
+<form method="post" action="/kids/tasks/{{.TaskID}}/approve"><input type="hidden" name="approve" value="0"><input type="hidden" name="round" value="{{.Round}}"><button class="secondary">Vrátit<span class="sr"> {{.Title}}</span></button></form></div></li>{{end}}</ul>
+{{else}}<p class="empty">Nic nečeká.</p>{{end}}
+{{if .Board.Requests}}<h3>Žádosti o odměnu</h3><ul class="plainlist lines">{{range .Board.Requests}}<li><div>{{.Child}}: {{.Reward}} <span class="meta">⭐ {{.Price}}</span></div>
+<div class="actions"><form method="post" action="/kids/requests/{{.ID}}">{{requestKey}}<input type="hidden" name="approve" value="1"><button>Dát<span class="sr"> {{.Reward}}</span></button></form>
+<form method="post" action="/kids/requests/{{.ID}}">{{requestKey}}<input type="hidden" name="approve" value="0"><button class="secondary">Teď ne<span class="sr"> {{.Reward}}</span></button></form></div></li>{{end}}</ul>{{end}}
+</section>
+
+<section class="card"><h2>Povinnosti</h2>
+{{range .Board.Chores}}<details><summary>{{.Title}}{{if not .Active}} (ukončeno){{end}} – {{range .Children}}{{.}} {{end}}</summary>
+{{if .Active}}<form method="post" action="/kids/chores/{{.ID}}">
+<input type="hidden" name="version" value="{{.Version}}">
+<label class="field">Název <input name="title" required maxlength="100" value="{{.Title}}"></label>
+<label class="field">Body <input type="number" name="points" min="0" max="1000" required value="{{.Points}}"></label>
+<label class="check"><input type="checkbox" name="approval" value="1"{{if .Approval}} checked{{end}}> Body až po schválení</label>
+<label class="check"><input type="checkbox" name="end" value="1"> Ukončit povinnost</label>
+<button>Uložit</button>
+</form>{{end}}</details>{{else}}<p class="empty">Zatím žádná.</p>{{end}}
+</section>
+
+<form class="card" method="post" action="/kids/chores">
+<h2>Nová povinnost</h2>
+<input type="hidden" name="request_id" value="{{.Key}}-chore">
+<label class="field">Název <input name="title" required maxlength="100"></label>
+<fieldset><legend>Obrázek</legend>{{range $i, $x := .Icons}}<label class="check"><input type="radio" name="icon" value="{{.Key}}"{{if eq $i 0}} checked{{end}}> <span aria-hidden="true">{{.Emoji}}</span> {{.Label}}</label>{{end}}</fieldset>
+<fieldset><legend>Pro koho</legend>{{range .Board.Children}}<label class="check"><input type="checkbox" name="child" value="{{.Name}}"> {{.Display}}</label>{{end}}
+<label class="check"><input type="checkbox" name="together" value="1"> Společná práce (jedno splnění pro všechny)</label></fieldset>
+<label class="field">Body <input type="number" name="points" min="1" max="1000" inputmode="numeric"></label>
+<label class="check"><input type="checkbox" name="approval" value="1"> Body až po schválení rodičem</label>
+<label class="field">Od kterého dne <input type="date" name="due" value="{{.Today}}"></label>
+<label class="field">Opakování <select name="freq"><option value="">jednou</option><option value="daily">každý den</option><option value="weekly">každý týden</option></select></label>
+<fieldset><legend>Dny (u týdenního)</legend>{{range .Weekdays}}<label class="check"><input type="checkbox" name="weekdays" value="{{.Value}}"> {{.Label}}</label>{{end}}</fieldset>
+<button>Přidat povinnost</button>
+</form>
+
+<section class="card"><h2>Odměny</h2>
+{{range .Board.Rewards}}<details><summary>{{.Emoji}} {{.Title}} – ⭐ {{.Price}}</summary>
+<form method="post" action="/kids/rewards">
+<input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="version" value="{{.Version}}"><input type="hidden" name="icon" value="{{.Icon}}">
+<label class="field">Název <input name="title" required maxlength="100" value="{{.Title}}"></label>
+<label class="field">Cena v bodech <input type="number" name="price" min="1" required value="{{.Price}}"></label>
+<label class="check"><input type="checkbox" name="retired" value="1"> Už nenabízet</label>
+<button>Uložit</button>
+</form></details>{{end}}
+<form method="post" action="/kids/rewards">
+<input type="hidden" name="request_id" value="{{.Key}}-reward">
+<label class="field">Nová odměna <input name="title" required maxlength="100"></label>
+<label class="field">Obrázek <select name="icon">{{range .Rewards}}<option value="{{.Key}}">{{.Emoji}} {{.Label}}</option>{{end}}</select></label>
+<label class="field">Cena v bodech <input type="number" name="price" min="1" required inputmode="numeric"></label>
+<button>Přidat odměnu</button>
+</form>
+</section>
+
+<details><summary>Opravit body</summary>
+<form method="post" action="/kids/points">
+<input type="hidden" name="request_id" value="{{.Key}}-points">
+<label class="field">Dítě <select name="child">{{range .Board.Children}}<option value="{{.Name}}">{{.Display}}</option>{{end}}</select></label>
+<label class="field">Přidat (nebo záporně ubrat) <input type="number" name="delta" required></label>
+<label class="field">Proč <input name="reason" required maxlength="200"></label>
+<button>Zapsat opravu</button>
+</form></details>
+{{end}}
+{{end}}{{end}}

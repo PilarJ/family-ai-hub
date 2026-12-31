@@ -1,0 +1,29 @@
+name: Family Hub Applier
+version: "0.1.0"
+slug: family_hub_applier
+description: Applies approved proposals from Family AI Hub with backup, check and rollback.
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: manual
+init: true
+apparmor: true
+homeassistant_api: true
+map:
+  - type: homeassistant_config
+    read_only: false
+    path: /homeassistant
+options:
+  api_url: ""
+  node_token: ""
+  deny_keywords: []
+  auto_apply_entities: []
+schema:
+  api_url: url
+  ca_file: str?
+  node_token: password
+  deny_keywords:
+    - str
+  auto_apply_entities:
+    - match(^[a-z_]+\.[a-z0-9_]+$)

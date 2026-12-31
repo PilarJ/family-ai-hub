@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Data.V}}
+{{if .Lists}}<ul class="list">{{range .Lists}}<li><a href="/lists/{{.ID}}">{{.Title}}
+<span class="meta"><span class="tag">{{.Visibility}}</span> k nakoupení: {{.Open}}</span></a></li>{{end}}</ul>
+{{else}}<p class="empty">{{if .Archived}}V archivu nic není.{{else}}Zatím tu není žádný seznam.{{if .Spaces}} Založte první tlačítkem Nový seznam.{{end}}{{end}}</p>{{end}}
+{{if .Archived}}<p><a href="/lists">Zpět na seznamy</a></p>{{else}}
+{{if .Spaces}}<details{{if not .Lists}} open{{end}}><summary>Nový seznam</summary>
+<form method="post" action="/lists">
+<input type="hidden" name="key" value="{{.Key}}">
+<label class="field">Název<input name="name" required maxlength="100"></label>
+<label class="field">Kdo ho uvidí<select name="space">{{range .Spaces}}<option value="{{.Slug}}">{{.Label}}</option>{{end}}</select></label>
+<button>Založit</button>
+</form></details>{{end}}
+<p class="hint"><a href="/lists?archived=1">Archiv</a></p>{{end}}
+{{end}}{{end}}
