@@ -32,9 +32,10 @@
 <details class="card"><summary>Připojit Apple (iCloud) nebo Nextcloud</summary>
 <form method="post" action="/calendar/connections">{{requestKey}}
 <input type="hidden" name="provider" value="caldav">
+{{template "applepassword"}}
 <label class="field">Adresa serveru<input name="url" type="url" required value="https://caldav.icloud.com" autocomplete="off"></label>
 <label class="field">Přihlašovací jméno (u iCloudu e-mail účtu Apple)<input name="user" required autocomplete="off" autocapitalize="none"></label>
-<label class="field">Heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
+<label class="field">Heslo (u iCloudu heslo pro konkrétní aplikaci)<input name="remote_password" type="password" required autocomplete="off"></label>
 {{if .Owner}}<label class="check"><input type="checkbox" name="private" value="1"> Server je v mé domácí síti</label>{{end}}
 {{template "signin" .}}{{template "password" .}}
 <button>Připojit</button>

@@ -1,5 +1,11 @@
 # Changes
 
+## 1.5.2
+
+**New**
+
+- The page for connecting an Apple calendar says step by step where to get the app-specific password for iCloud.
+
 ## 1.5.1
 
 **Fixed**

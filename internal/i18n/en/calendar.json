@@ -23,7 +23,7 @@
  "Připojení kalendářů spravuje vlastník Hubu.": "Calendar connections are managed by the Hub owner.",
  "Na tomto Hubu není klíč k šifrování údajů.": "This Hub has no key for encrypting credentials.",
  "Bez šifrování (http) jde jen server v domácí síti, a ten je potřeba označit.": "Only a server on the home network may be used without encryption (http), and it must be marked as such.",
- "Vyplňte jméno a heslo (u iCloudu heslo pro aplikace).": "Fill in the name and password (for iCloud, an app-specific password).",
+ "Vyplňte jméno a heslo (u iCloudu heslo pro konkrétní aplikaci).": "Fill in the name and password (for iCloud, an app-specific password).",
  "Vyplňte Client ID a Client secret z Google Cloud Console.": "Fill in the Client ID and Client secret from Google Cloud Console.",
  "Neznámý druh připojení.": "Unknown kind of connection.",
  "Uložené přihlašovací údaje nejde přečíst. Připojte účet znovu.": "The saved credentials cannot be read. Connect the account again.",

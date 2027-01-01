@@ -25,7 +25,8 @@
 {{if eq .Account.Provider "caldav"}}<details class="card"><summary>Změnit heslo</summary>
 <form method="post" action="/calendar/connections/{{.Account.ID}}/password">
 <p class="hint">Když jste u služby heslo změnili nebo zrušili. Vybrané kalendáře zůstanou.</p>
-<label class="field">Nové heslo (u iCloudu heslo pro aplikace)<input name="remote_password" type="password" required autocomplete="off"></label>
+{{template "applepassword"}}
+<label class="field">Nové heslo (u iCloudu heslo pro konkrétní aplikaci)<input name="remote_password" type="password" required autocomplete="off"></label>
 <button>Uložit heslo</button>
 </form></details>{{end}}
 <details class="card"><summary>Odebrat účet</summary>

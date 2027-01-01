@@ -67,8 +67,9 @@ connection then says so; choose **Sign in again** on the account page.
 
 ## Apple (iCloud) and Nextcloud
 
-1. For iCloud, create an **app-specific password** in the management of your Apple Account (it requires two-factor
-   authentication). Your ordinary password does not work here and does not belong here.
+1. For iCloud, create an **app-specific password**: sign in at [account.apple.com](https://account.apple.com), choose
+   **Sign-In and Security → App-Specific Passwords → Generate an app-specific password**. It requires two-factor
+   authentication, and changing the main Apple password cancels it. Your ordinary password does not work here and does not belong here.
 2. Open **Connect Apple (iCloud) or Nextcloud** and fill in:
    - **Server address**: `https://caldav.icloud.com` is filled in; for Nextcloud the address of your server,
    - **Sign-in name**: for iCloud the e-mail of your Apple Account,

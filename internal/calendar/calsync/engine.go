@@ -168,7 +168,7 @@ func (s Service) Connect(ctx context.Context, id *domain.Identity, in NewAccount
 		if in.Provider == CalDAV {
 			sec.User, sec.Password = strings.TrimSpace(in.User), in.Password
 			if sec.User == "" || sec.Password == "" {
-				return "", invalid(i18n.T("Vyplňte jméno a heslo (u iCloudu heslo pro aplikace)."))
+				return "", invalid(i18n.T("Vyplňte jméno a heslo (u iCloudu heslo pro konkrétní aplikaci)."))
 			}
 		}
 		if name == "" {

@@ -21,6 +21,16 @@
 {{end}}</tbody></table></div>{{else}}<p class="empty">Zatím tu nic není.</p>{{end}}{{end}}
 
 {{define "state"}}{{$s := printf "%s" .}}<span class="tag {{stateTone $s}}">{{stateLabel $s}}</span>{{end}}
+{{define "applepassword"}}<div class="notice">
+<p><strong>Kde vzít heslo k iCloudu.</strong> Běžné heslo k účtu Apple tu nefunguje. Apple vám pro Hub vytvoří zvláštní:</p>
+<ol>
+<li>Otevřete <a href="https://account.apple.com" target="_blank" rel="noopener noreferrer">account.apple.com</a> a přihlaste se.</li>
+<li>V části „Přihlášení a zabezpečení“ vyberte „Hesla pro konkrétní aplikace“.</li>
+<li>Zvolte „Vygenerovat heslo pro konkrétní aplikaci“ a pojmenujte ho třeba Family Hub.</li>
+<li>Heslo, které Apple ukáže, zkopírujte a vložte sem do pole s heslem.</li>
+</ol>
+<p class="hint">Účet Apple musí mít zapnuté dvoufaktorové ověření. Když si u Applu změníte hlavní heslo, tohle přestane platit a vytvoříte si nové. U Nextcloudu použijte heslo aplikace z jeho nastavení zabezpečení.</p>
+</div>{{end}}
 {{define "signin"}}{{if and .External (not .Recent)}}<p class="notice">Přihlašujete se externím účtem, tuto změnu proto potvrzuje čerstvé přihlášení (platí 5 minut). <a href="{{.Reauth}}">Přihlásit se znovu</a></p>
 {{if .TriedAgain}}<p class="error" role="alert">Poskytovatel přihlášení nepotvrdil, že jste se právě přihlásili (neposílá čas přihlášení, <code>auth_time</code>, nebo posílá starý). {{if .Command}}U takového poskytovatele použijte v terminálu příkaz <code>{{.Command}}</code>.{{else}}U takového poskytovatele tuto změnu provést nejde.{{end}}</p>{{end}}{{end}}{{end}}
 
